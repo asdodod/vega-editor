@@ -1,0 +1,72 @@
+import {service} from './local-service.mjs'
+import {chromium} from 'playwright-core'
+import {randomUUID} from 'node:crypto'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+const port=48655
+const dir='tools/check/home-'+randomUUID()
+const server=await service(port,dir)
+let browser
+try{
+browser=await chromium.launch({channel:'msedge',headless:true})
+const page=await browser.newPage({viewport:{width:1440,height:900}})
+const errors=[]
+page.on('pageerror',e=>{errors.push(e.message);console.log(e)})
+page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
+page.setDefaultTimeout(8500)
+const snap=async name=>{
+    await page.evaluate(()=>document.fonts.ready)
+    await page.waitForTimeout(700)
+    await page.screenshot({path:'tools/check/'+name+'.png'})
+}
+await page.goto('http://127.0.0.1:'+port)
+await page.evaluate(()=>document.documentElement.classList.add('desktop'))
+await snap('projects-empty');await page.locator('#traffic').screenshot({path:'tools/check/windows-controls.png'})
+await page.waitForSelector('#newSlate')
+assert.equal(await page.locator('.projectRow').count(),0)
+await page.click('#moreAssets')
+await snap('assets')
+await page.click('[data-kind=sound]')
+await page.click('[data-preview=mouse]')
+await page.click('[data-section=projects]')
+await page.click('#quickEdit')
+await page.click('#doneDefaults')
+await page.waitForSelector('#dialog',{state:'hidden'})
+await page.setViewportSize({width:1280,height:720});await snap('home720')
+await page.setViewportSize({width:390,height:844})
+await page.evaluate(()=>document.documentElement.classList.remove('desktop'))
+await snap('homeMobile')
+await page.setViewportSize({width:1440,height:900})
+const key=randomUUID(),folder=path.join(dir,'library',key)
+fs.mkdirSync(folder,{recursive:true})
+for(const f of ['source.mp4','thumb.jpg'])fs.copyFileSync(path.join('tools/check/fixture/library/demo',f),path.join(folder,f))
+const meta=JSON.parse(fs.readFileSync('tools/check/fixture/library/demo/meta.json'))
+fs.writeFileSync(path.join(folder,'meta.json'),JSON.stringify({...meta,id:key,name:'Walkthrough'}))
+await page.reload()
+await page.click('.starProject')
+await page.waitForSelector('.starProject[aria-pressed=true]')
+await page.click('.moreProject');await page.click('#copyOne')
+await page.waitForSelector('.projectRow:nth-child(2)')
+await page.click('.projectRow:first-child .moreProject')
+await page.click('#renameOne');await page.fill('#newName','Second edit');await page.click('#saveName')
+await page.waitForSelector('text=Second edit')
+await snap('projects-list')
+await page.fill('#findProjects','Second')
+assert.equal(await page.locator('.projectRow').count(),1)
+await page.click('#gridView');await page.click('.projectBody')
+await page.waitForSelector('#apply')
+assert.equal(await page.locator('#projectName').textContent(),'Second edit')
+await page.click('#projects');await page.fill('#findProjects','')
+await page.click('.projectRow:first-child .moreProject');await page.click('#archiveOne')
+await page.waitForFunction(()=>document.querySelectorAll('.projectRow').length===1)
+await page.click('[data-scope=archive]')
+await page.click('.moreProject');await page.click('#archiveOne')
+await page.waitForSelector('.nothing')
+await page.click('[data-scope=all]')
+assert.equal(await page.locator('.projectRow').count(),2)
+const media=fs.readdirSync(path.join(dir,'library')).map(id=>fs.statSync(path.join(dir,'library',id,'source.mp4')))
+assert.equal(media[0].ino,media[1].ino)
+assert.deepEqual(errors,[])
+console.log('Empty launch, project gallery, search, renaming, hard-linked copies, archive/restore and asset shelf passed')
+}finally{await browser?.close();server.kill()}

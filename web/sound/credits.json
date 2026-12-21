@@ -1,0 +1,202 @@
+[
+  {
+    "id": "mouse",
+    "author": "Sillyslimeball",
+    "source": "https://freesound.org/people/Sillyslimeball/sounds/333575",
+    "original": "Mouse Click",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/333/333575_5889445-hq.mp3",
+    "sourceHash": "0b4758ebba48028f2805f30ffd2c65a776f09d2140e1508b20ef0243b2734454",
+    "sha256": "8e33a4190d4119e92106889550b1613cf4b862ea1c3e4de73c7977555dbc0ef5"
+  },
+  {
+    "id": "snap",
+    "author": "Masgame",
+    "source": "https://freesound.org/people/Masgame/sounds/347544",
+    "original": "Mouse click sounds",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/347/347544_5662401-hq.mp3",
+    "sourceHash": "56d38ee4ebc49bbf796c250b2ce95b7a72fc3b654e5bee6af60bee7e222d1681",
+    "sha256": "72e9323717a29ec09987ca3bd9fb26fea94adb88fcbde2cd8cd9d53da44016a8"
+  },
+  {
+    "id": "type",
+    "author": "Professor-Syntax",
+    "source": "https://freesound.org/people/Professor-Syntax/sounds/523768",
+    "original": "Single Mechanical Keyboard Tap.wav",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/523/523768_11581194-hq.mp3",
+    "sourceHash": "5e09531316ccb4b979707e32d9e77f2e9c7b5ce68b75019872265e23bfd93fdb",
+    "sha256": "387601fafa5714869593055afd938d1dba679f77f6d66072edd6df717ef77939"
+  },
+  {
+    "id": "enter",
+    "author": "alpinemesh",
+    "source": "https://freesound.org/people/alpinemesh/sounds/627647",
+    "original": "Enter Key Press Mechanical Keyboard",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/627/627647_13684433-hq.mp3",
+    "sourceHash": "bc86b5849da5b66aae8a4be128c39de4d74370fde9b233e210132dd2c4a9169d",
+    "sha256": "274436a87934488381ebac3616d5b530d0982bba7f1e4e0e6f94bb154dcf05ca"
+  },
+  {
+    "id": "typing",
+    "author": "greenvwbeetle",
+    "source": "https://freesound.org/people/greenvwbeetle/sounds/423648",
+    "original": "Mechanical Keyboard",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/423/423648_3624044-hq.mp3",
+    "sourceHash": "7706cd9b175dd4f92dfa43582d5cb1b79987328c378350313b031feb922fefe2",
+    "sha256": "c370c438e77a7e6e5390c01eded1933e154f5a25b2f8900563be06c6870bf773"
+  },
+  {
+    "id": "swipe",
+    "author": "qubodup",
+    "source": "https://freesound.org/people/qubodup/sounds/60007",
+    "original": "Swipe Whoosh",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/60/60007_71257-hq.mp3",
+    "sourceHash": "18bab6ab4fa3c399affe8bcc527cf37ce0392d6d2a9360fb02a0fc6cea2bd398",
+    "sha256": "1169e5176af57bd1619c019e5313b3bb71485d3cee136d5c6e7f8aff387f05a9"
+  },
+  {
+    "id": "swish",
+    "author": "Kinoton",
+    "source": "https://freesound.org/people/Kinoton/sounds/427823",
+    "original": "Whoosh #1",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/427/427823_2247456-hq.mp3",
+    "sourceHash": "22c128c9f871a34e473d65e37112d37720e6030bdbb06468c520dc3c37e60673",
+    "sha256": "c015249b46c970379714241898e47d4cf9eb565d340f29ea5c835ece5ba798a1"
+  },
+  {
+    "id": "rush",
+    "author": "Kinoton",
+    "source": "https://freesound.org/people/Kinoton/sounds/351256",
+    "original": "Deep Whoosh #1",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/351/351256_2247456-hq.mp3",
+    "sourceHash": "8e4dccf0697f7faff1104e58a1b38ebdd692f26294e3a53649e73e4cf7e9801f",
+    "sha256": "2bb4a81be4cd6c309039b1a65437af71e9bb1a95ba6bdab2f5ac1bc3d08a13e9"
+  },
+  {
+    "id": "rise",
+    "author": "SlavicMagic",
+    "source": "https://freesound.org/people/SlavicMagic/sounds/446010",
+    "original": "Backwards Whoosh",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/446/446010_7079899-hq.mp3",
+    "sourceHash": "ff4a19d5476ca9d84b0f219a6e7edc5de64a520f3ecca52db05570d145380622",
+    "sha256": "35c7be5e7beb530a4dccc649b285fcee3843ab5bba3a304835fff42e8d12300b"
+  },
+  {
+    "id": "thump",
+    "author": "Rizzard",
+    "source": "https://freesound.org/people/Rizzard/sounds/560156",
+    "original": "Soft Cinematic Impact",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/560/560156_10825267-hq.mp3",
+    "sourceHash": "40ad5f9eb0fba1b88ee970558afd15ab11222f3dbca8d959367c9a276c955783",
+    "sha256": "74ffb3805696d22d6e286936c4947d58e30868b7a58b70a2d7124dcfdf50b5c2"
+  },
+  {
+    "id": "trailer",
+    "author": "Rizzard",
+    "source": "https://freesound.org/people/Rizzard/sounds/559387",
+    "original": "Cinematic Impact",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/559/559387_10825267-hq.mp3",
+    "sourceHash": "0750975fbb0ea35bdae8109a39f695dd54ac4d6d97d31bfc27bbf094bdc42723",
+    "sha256": "48575f1651329ade6508a8129a5d23091e43e105dbfa8d6fd0a88e438e4a1e16"
+  },
+  {
+    "id": "camera",
+    "author": "roachpowder",
+    "source": "https://freesound.org/people/roachpowder/sounds/170229",
+    "original": "Camera Shutter",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/170/170229_3133582-hq.mp3",
+    "sourceHash": "b5c29f81b6daedb089273859ce88575549154cbe33fb13d37c12795364f95a5f",
+    "sha256": "e5abb5d9a8ba1b275e1f59c3087b8770b0c4d87db778dd717f7ef81f0c35d8b1"
+  },
+  {
+    "id": "slr",
+    "author": "cabled_mess",
+    "source": "https://freesound.org/people/cabled_mess/sounds/338220",
+    "original": "Camera shutter analogue film SLR 1/4 01",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/338/338220_5450487-hq.mp3",
+    "sourceHash": "6591ed959f00fb5ad58bd93eeebacaacb2b9bb5e10bb88c363d6dbb0b5f930df",
+    "sha256": "941ccf45738301fa6397ca9ec31a1b468b83f89642d5218c483a3390af03d121"
+  },
+  {
+    "id": "bubble",
+    "author": "el_boss",
+    "source": "https://freesound.org/people/el_boss/sounds/669918",
+    "original": "The Best Bubble Pop Sound For Game and UI",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/669/669918_9129912-hq.mp3",
+    "sourceHash": "d08aac13f61944964ac3bd173a0144d1ab71984410706ac9d2d20cb2774bc2d7",
+    "sha256": "06a9f954f3af13983c6c1a4374b264ca2595b0e403a05100d78fe16c3add2a00"
+  },
+  {
+    "id": "plop",
+    "author": "Duisterwho",
+    "source": "https://freesound.org/people/Duisterwho/sounds/644759",
+    "original": "Soap bubble pop - Mouth perc.wav",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/644/644759_13590673-hq.mp3",
+    "sourceHash": "9292d33f6b4641f7c82f6cc20e04b33763e82726fdbaa3fc3d62688e7afa5b01",
+    "sha256": "c7555e0d6119fab395784e8d029e76647ecd66ca04db81b0c098e61fdf6ad8af"
+  },
+  {
+    "id": "tick",
+    "author": "Mafon2",
+    "source": "https://freesound.org/people/Mafon2/sounds/253956",
+    "original": "Bubble Pop",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/253/253956_1196472-hq.mp3",
+    "sourceHash": "09a72dba775c2407cd2227fb5fceb385d5dd18979fc1715f4d07c63d5f444a83",
+    "sha256": "45afa15aa19635dd5cb9cf191c4e05846602c4b7e8d0f76d6e04c6cdf99b65e4"
+  },
+  {
+    "id": "scoop",
+    "author": "Seth_Makes_Sounds",
+    "source": "https://freesound.org/people/Seth_Makes_Sounds/sounds/653510",
+    "original": "Lofi Loop Scoop",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/653/653510_13228046-hq.mp3",
+    "sourceHash": "c75f275637fc517937e5ac2754c89ebdb0f27280a752c9ff06f20af8028a73b2",
+    "sha256": "22a56d0b93080edc4ab5022fbb0350ff53357ce130409b9b203e7b594f55f7b0"
+  },
+  {
+    "id": "moody",
+    "author": "Seth_Makes_Sounds",
+    "source": "https://freesound.org/people/Seth_Makes_Sounds/sounds/659309",
+    "original": "Moody Lofi Loop 70bpm",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/659/659309_13228046-hq.mp3",
+    "sourceHash": "9cbe950c705545976638836232016f11fda50712fcb8b15ef69fc39451fb087a",
+    "sha256": "a50792017bb50e40db56b2e34124003ec64943740ab5d55e8aadef73c839c7fb"
+  },
+  {
+    "id": "groove",
+    "author": "Seth_Makes_Sounds",
+    "source": "https://freesound.org/people/Seth_Makes_Sounds/sounds/622852",
+    "original": "Lofi Loop 1-4-6",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/622/622852_13228046-hq.mp3",
+    "sourceHash": "c672d2904bf7662fdc92142c2b82ef1f6b6dcc6cbeebe70d590167577cdbfe8e",
+    "sha256": "df57cf18c8990b46a2b196d4d05b0b459e8d3e6e9f63da4685c5456703690f6b"
+  },
+  {
+    "id": "minor",
+    "author": "Seth_Makes_Sounds",
+    "source": "https://freesound.org/people/Seth_Makes_Sounds/sounds/591327",
+    "original": "Basic Lofi Loop (B minor 90-bpm)",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "link": "https://cdn.freesound.org/previews/591/591327_13228046-hq.mp3",
+    "sourceHash": "6e2786a91fafc9663f8e6e9c650bd460d2fc1ea4dad06815483cc8a6edfad2df",
+    "sha256": "6f704f9ca7b668daa81f3a615e82ace68dbcebab2212825d884afd4bcd82a4d1"
+  }
+]

@@ -1,0 +1,55 @@
+import {chromium} from 'playwright-core'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+const port=48643
+const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,VEGA_PORT:String(port),VEGA_DATA:'tools/check/ui'},stdio:['ignore','pipe','inherit'],windowsHide:true})
+await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Server failed')})])
+let browser
+try{
+browser=await chromium.launch({channel:'msedge',headless:true})
+const page=await browser.newPage({viewport:{width:1440,height:900}})
+const errors=[]
+page.on('pageerror',err=>{console.error(err);errors.push(err.message)})
+page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+page.setDefaultTimeout(6000)
+await page.goto('http://127.0.0.1:'+port)
+await page.waitForSelector('#apply')
+await page.click('#restore')
+await page.click('#tab-cursor')
+await page.click('#rebuild')
+assert.equal(await page.locator('#zooms button').count(),3)
+const first=page.locator('[data-zoom="0"]')
+await first.click()
+await page.waitForFunction(()=>document.querySelector('video').readyState===4)
+await page.screenshot({path:'tools/check/camera.png'})
+const box=await first.boundingBox()
+const handle=await first.locator('[data-edge=end]').boundingBox()
+const x=handle.x+handle.width*.5,y=handle.y+9
+await page.mouse.move(x,y)
+await page.mouse.down()
+await page.mouse.move(x+47,y,{steps:9})
+await page.mouse.up()
+assert.ok((await first.boundingBox()).width>box.width+37)
+await page.click('#undo')
+assert.ok(Math.abs((await first.boundingBox()).width-box.width)<1)
+await first.click({button:'right'})
+assert.ok((await first.getAttribute('class')).includes('inactive'))
+await page.click('#activeZoom')
+await page.click('#manualTarget')
+await page.click('#canvas')
+await page.selectOption('#pointer','touch')
+await page.selectOption('#idle','1')
+await page.click('#undo')
+await page.click('#redo')
+await page.click('#restore')
+await page.click('#addZoom')
+await page.click('#deleteZoom')
+await page.click('#tab-cursor')
+await page.click('#rebuild')
+await page.reload()
+await page.waitForSelector('#apply')
+assert.equal(await page.locator('#zooms button').count(),3)
+assert.deepEqual(errors,[])
+console.log('Camera inspector, zoom drag, undo, disable, target & persistence passed')
+}finally{await browser?.close();server.kill()}

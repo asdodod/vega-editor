@@ -1,0 +1,135 @@
+/* Window material. Controls sit on a clearer plane than working surfaces. */
+:root{
+    --rim:inset 0 1.4px 1px #fffffffa,inset 1.2px 0 1px #ffffffb0,inset -1.2px -1.4px 1.1px #ffffff96,inset 0 -3.5px 6px #8781ab12,0 0 0 .65px #44386f22,0 3px 6px #3830570c,0 9px 22px -6px #281f5e18;
+    --raised:inset 0 1.5px 1px #fff, inset 1.5px .2px 1px #ffffffac,inset -1px -1.2px 1px #ffffffa1,0 0 0 .75px #27154b13,0 7px 12px -6px #28225420,0 18px 42px -14px #33215e26;
+    --tint:rgba(255,255,255,.39);
+    --plate:linear-gradient(127deg,#ffffffb5,#f8f8ffa3 56%,#ffffffa3);
+    --sweep:radial-gradient(ellipse 74% 109% at var(--shine,24%) -7%,#fff9,transparent 68%);
+    --frost:blur(29px) saturate(146%);
+    --muted:#626275;--text:#1c1d29;--accentText:#5832bf;
+}
+body{background:#e8eafd url(/tide.svg) center/100% 100% fixed no-repeat}
+:root[data-glass=clear]{--tint:#ffffff26;--plate:linear-gradient(125deg,#ffffff81,#f6f7ff62 60%,#ffffff8a);--frost:blur(20px) saturate(150%);--muted:#4c4e69}
+header .toolbar,#controls{
+    background:var(--sweep),linear-gradient(123deg,#fff5,transparent 35%,#ffffff17 72%,#fff5),var(--tint);
+    box-shadow:var(--rim);backdrop-filter:var(--optics,blur(.02px)) blur(8px) saturate(145%);
+    color:var(--text)
+}
+header .toolbar{padding:4px}
+header .toolbar button:hover,#controls button:hover{background:#ffffff80;box-shadow:inset 0 1px #fff9}
+header .toolbar button+button:before{background:#4b407025}
+header #export,.primary{
+    color:white;background:radial-gradient(ellipse 74% 90% at var(--shine,38%) -13%,#d4c8ff8a,transparent 80%),linear-gradient(120deg,#825bee,#7044df 80%);
+    box-shadow:inset 0 1.2px 1.4px #ffffffbe,inset 0 -1.3px 1.1px #e9daff94,0 0 0 .8px #4611c027,0 3px 6px #6634c11b,0 7px 14px -2px #5736bf23;
+}
+header #export:hover,.primary:hover{filter:brightness(1.06)}
+header #export{height:40px}
+#stage{padding:3px 1.5% 0}
+#canvas{border-radius:20px;box-shadow:0 1px 1px #13102517,0 3px 8px #2d205407,0 16px 32px -14px #31225547}
+#controls{
+    margin:10px 0 11px;flex:none;height:46px;border-radius:40px;
+    width:min(calc(100% - 20px),494px);padding:4px 10px 4px 19px;z-index:2;
+    box-shadow:var(--rim),0 6px 15px -7px #29135625;transition:background .25s,box-shadow .25s
+}
+#controls .row:nth-child(2){background:none;box-shadow:none;padding:0 4px;gap:4px}
+#controls .row:first-child{font-size:12px;gap:5px;font-weight:520}
+#controls .row:last-child{gap:1px}
+#controls button{width:35px;height:35px}
+#controls #play{width:39px;height:37px;color:#241d39}
+#controls #play svg{width:20px;height:21px}
+#controls #speed{min-width:36px;font-size:12px}
+.center:fullscreen #controls{position:absolute;bottom:20px;background-color:#ffffffe3;color:var(--text)}
+.center:fullscreen #stage{width:100%;height:100%;padding:0}
+aside,#timeline{
+    background:var(--plate);backdrop-filter:var(--frost);box-shadow:var(--raised);border-radius:26px
+}
+aside{isolation:isolate}
+nav{
+    position:relative;margin:12px 12px 0;background:var(--sweep),#4532720e;
+    padding:4px;border-radius:25px;box-shadow:inset 0 .8px 1.3px #42388718,0 1px .8px #fff8
+}
+nav button{position:relative;z-index:1;background:transparent;border-radius:30px;color:#515061}
+nav button:hover{background:#ffffff57}
+nav button.active,nav button.active:hover{background:none;box-shadow:none;color:#6743d3}
+.glassPill{
+    position:absolute;z-index:0;left:4px;top:4px;bottom:4px;border-radius:30px;
+    background:linear-gradient(143deg,#fff,#ffffff8a);box-shadow:var(--rim);pointer-events:none;
+    transition:transform .38s cubic-bezier(.28,1.5,.38,1),width .26s ease-out
+}
+.tiles,.segment{background:#29204b0a;box-shadow:inset 0 .8px 1px #2014380b,0 .8px #ffffffb0}
+.tiles .active,.segment button.active{background:var(--sweep),#ffffffb3;box-shadow:var(--rim)}
+.tiles button,.segment button{font-weight:550}
+.tiles button:hover:not(.active),.segment button:hover:not(.active){background:#ffffff45}
+.segment{border-radius:16px}
+.segment button{border-radius:15px}
+#panel[data-mode=auto] #apply{border-radius:21px;box-shadow:inset 0 1px 1.5px #ffffffc0,0 3px 4px #44228f19,0 7px 16px #49209f25}
+#panel{padding:18px 20px}
+#timeline{border-radius:25px}
+#timeline .tools{border-color:#ffffffbf}
+.tools button:hover{background:#ffffff78}
+#trackIcons{color:#595972}
+#zooms{background:#ffffff69}#wave{background:#d6e6ffc7}
+#zooms button{background:#d3c3fff0;color:#442785}
+input[type=checkbox]{background:#7f7d983f;box-shadow:inset 0 .6px 1px #332d500f,0 1px 1px #fff5}
+input[type=checkbox]:checked{background:#835bf2}
+input[type=checkbox]:before{box-shadow:inset 0 1px 2px #fff,inset 0 -1px 2px #0000000a,0 .5px 3px #25144630}
+input[type=checkbox]:active:before{width:20px}
+.soft,.modelValue,.recordMode,.block{background-color:#ffffff85}
+.soft{border:1px solid #ffffff7d}
+button.soft:hover,.modelValue:hover,.modelValue[aria-expanded=true]{background-color:#ffffffbf}
+textarea,select,input:is([type=number],[type=text],[type=url],[type=search]){background-color:#3528550d;border-color:#2b275409;box-shadow:0 1px 1px #fff8}
+::placeholder{color:#666575}
+dialog:not(.miniBar),.modelMenu{
+    color:var(--text);background:linear-gradient(130deg,#ffffffc9,#f4f6ffc2 68%,#fff9);
+    backdrop-filter:blur(36px) saturate(143%);border:none;box-shadow:var(--raised),0 25px 85px -10px #1b112e38
+}
+dialog:not(.miniBar){border-radius:29px}
+dialog::backdrop{background:#1610361b;backdrop-filter:blur(4px) saturate(106%)}
+.modelMenu{border-radius:21px;background:var(--sweep),#fcfbffbd}
+.modelMenu [role=option]:hover,.modelMenu [role=option]:focus-visible{background-color:#ffffff98}
+.recordPanel .recordMode{box-shadow:var(--rim);background:var(--sweep),#ffffff66;border-radius:20px}
+.recordPanel #go,#stop{background:var(--sweep),linear-gradient(110deg,#fc5857,#f13636);box-shadow:inset 0 1px 1px #ffffff80,0 3px 9px #f34b4b2b;border-radius:23px}
+.dialog .recordMode{gap:12px}
+@media(min-width:821px) and (max-height:740px){
+    #controls{height:39px;margin:6px 0 7px}#controls #play{height:34px}
+    header .toolbar{padding:2px}header #export{height:36px}
+}
+@media(max-width:1110px){#panel{padding:14px}#controls{width:min(100%,405px)}}
+@media(max-width:820px){
+    body{background-size:cover}#canvas{border-radius:12px}
+    #controls{height:40px;margin:6px 0 0;padding:2px 6px 2px 12px}
+    #controls .row:first-child{font-size:11px}
+    #controls .row:nth-child(2){gap:0}
+    #controls .row:last-child button{width:27px}
+    #timeline{border-radius:19px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+:root[data-glass=solid] body{background:#eeedf5}
+:root[data-glass=solid] :is(header .toolbar,#controls,aside,#timeline,dialog,.modelMenu,.recordMode){
+    background:#fdfdff;backdrop-filter:none;box-shadow:0 0 0 1px #22173f10,0 3px 8px #251d570c
+}
+:root[data-glass=solid] .glassPill,:root[data-glass=solid] .segment button.active{background:#fff}
+:root[data-glass=solid] dialog::backdrop{backdrop-filter:none}
+:root[data-glass=solid] .soft{background:#efeff5}
+
+
+
+#actionDock{display:flex;flex:none;padding:13px 18px 17px;border-top:1px solid #ffffff8c;background:#ffffff22}
+#actionDock #apply{height:42px;flex:1;border-radius:24px;font-size:13.5px}
+@media(max-width:820px){#actionDock{padding-top:4px;border:0}}
+
+
+
+button:active{transform:none}
+.glassPill{transition:transform .45s cubic-bezier(.25,1.38,.38,1),width .25s cubic-bezier(.18,.68,.45,1)}
+.tiles,.segment{isolation:isolate}
+.tiles button,.segment button{position:relative}
+.tiles button.land,.segment button.land.active{background:transparent;box-shadow:none;z-index:0}
+.travelling{display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--sweep),#ffffffcc;box-shadow:var(--rim);border-radius:inherit}
+input[type=checkbox]:before{transition:transform .36s cubic-bezier(.22,1.49,.34,1),width .22s ease}
+input[type=checkbox]:checked:active:before{transform:translateX(11px)}
+#notice{animation:toastIn .35s cubic-bezier(.16,1.3,.5,1)}
+@keyframes toastIn{from{translate:0 20px;scale:.9;opacity:0}to{translate:0 0;scale:1;opacity:1}}
+dialog[open]::backdrop{animation:veil .24s ease-out}
+@keyframes veil{from{backdrop-filter:blur(0);background:#16103600}to{backdrop-filter:blur(4px);background:#1610361b}}
+

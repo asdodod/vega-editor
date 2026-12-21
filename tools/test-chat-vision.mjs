@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import {chat} from '../assistant.mjs'
+import {testPage,testProject} from './test-page.mjs'
+import {metadata,run,render} from '../media.mjs'
+process.env.VEGA_NATIVE_TEST='1'
+const source=fs.readFileSync('tools/check/synthetic-path.txt','utf8').trim()
+assert.ok(path.basename(source).startsWith('synthetic-watch-'),'Run node tools/test-vision.mjs first.')
+const setup=dir=>testProject(dir,source,'Vision demo')
+await testPage('chat-vision',48692,async({page:p,fixture:{folder,m},click,dir,close,snap,ready})=>{
+    const read=()=>JSON.parse(fs.readFileSync(path.join(folder,'edit.json')))
+    let sent,response,number=0
+    await p.route('**/chat',async r=>{
+        number++
+        sent=r.request().postDataJSON()
+        assert.equal(sent.web,true)
+        assert.equal(sent.effort,'persistent')
+        assert.equal(sent.frames,true)
+        assert.equal(sent.vision,'timeline')
+        response=await chat(folder,metadata(folder),sent.edit,sent,{},async(kind,e,opts)=>{
+            assert.equal(opts.effort,'persistent')
+            assert.equal(e.video.analyzed,240)
+            assert.ok(e.video.regions.some(v=>v.kind==='answer'))
+            return {reply:'Wrong suggestion',operations:[{action:'clear_zooms'},{action:'zoom',x:.5,y:.75,start:1,end:2,value:2}]}
+        })
+        await r.fulfill({json:{job:'mock-vision'}})
+    })
+    await p.route('**/status',async r=>r.request().postDataJSON().job==='mock-vision'
+        ? r.fulfill({json:{done:true,value:response}}):r.continue())
+    await click('.projectBody');await ready()
+    const baseZooms=await p.locator('#zooms button').count()
+    await click('#openChat')
+    await p.waitForSelector('#linkState[data-ok=true]')
+    const effort='.chatTop [data-pick=effort]'
+    assert.ok(await p.isChecked('#chatFrames'))
+    assert.equal(await p.getAttribute('#chatWeb','aria-pressed'),'true')
+    await click(effort)
+    await p.waitForSelector('.effortMenu [data-key=persistent]')
+    const options=await p.locator('.effortMenu [data-key]').evaluateAll(a=>a.map(el=>el.dataset.key))
+    assert.deepEqual(options,['default','low','medium','high','xhigh','max','ultra','persistent'])
+    await snap('vision-effort')
+    await click('.effortMenu [data-key=persistent]')
+    assert.equal(await p.innerText(effort),'Persistent')
+    await click('#chatWeb');await click('#chatFrames')
+    await p.fill('#chatInput','добавь музыку из интернета')
+    await click('#sendChat')
+    await p.waitForSelector('#chatError:visible')
+    assert.equal(number,0)
+    await close()
+    await click('#openChat');await p.waitForSelector('.chatTop [data-pick=effort]:enabled')
+    assert.equal(await p.getAttribute('#chatWeb','aria-pressed'),'false')
+    assert.equal(await p.isChecked('#chatFrames'),false)
+    assert.equal(await p.innerText(effort),'Persistent')
+    await click('#chatWeb');await click('#chatFrames')
+    await p.fill('#chatInput','Приблизь и выдели мою строку ввода, а потом ответ ИИ.')
+    await click('#sendChat')
+    await p.waitForSelector('#chatUndo')
+    assert.equal(await p.locator('[data-jump]').count(),2)
+    assert.ok((await p.innerText('#conversation')).includes('Viewed · 16 frames'))
+    await click('[data-jump="1"]')
+    await p.waitForFunction(()=>document.querySelector('video').currentTime>4&&!document.querySelector('video').seeking)
+    await snap('vision-view')
+    assert.equal(read().zooms.length,2)
+    await click('[data-jump="0"]')
+    await p.waitForFunction(()=>document.querySelector('video').currentTime<4&&!document.querySelector('video').seeking)
+    await p.setViewportSize({width:1000,height:690})
+    await snap('vision-compact')
+    for(const s of [effort,'#chatWeb','#chatFrames','#chatInput','#sendChat']){
+        const box=await p.locator(s).boundingBox()
+        assert.ok(box&&box.x>=0&&box.x+box.width<=1000&&box.y>=0&&box.y+box.height<=690,s)
+    }
+    await click('#chatUndo');await p.waitForSelector('#chatUndo',{state:'detached'})
+    await close()
+    await p.waitForFunction(n=>document.querySelectorAll('#zooms button').length===n,baseZooms)
+    assert.equal(read().zooms.length,baseZooms)
+    assert.equal(number,1)
+    await p.setViewportSize({width:1440,height:900})
+    await click('#openChat')
+    await p.unroute('**/chat')
+    await p.route('**/chat',r=>{
+        const body=r.request().postDataJSON()
+        if(body.message==='https://opengameart.org/sites/default/files/ChillLofiR_0.mp3')return r.continue()
+        return r.abort()
+    })
+    await p.fill('#chatInput','https://opengameart.org/sites/default/files/ChillLofiR_0.mp3')
+    assert.ok((await p.innerText('#chatCost')).includes('0 Codex'))
+    await click('#sendChat')
+    await p.waitForSelector('#chatUndo')
+    await snap('vision-web')
+    const track=read().audioClips[0]
+    assert.ok(track.duration>90&&track.peaks.some(x=>x>0))
+    assert.ok(track.length<=m.duration)
+    await close()
+    const result=path.resolve(dir,'Exports','web-test.mp4')
+    await render(folder,read(),result,720,30)
+    const probe=await run('ffprobe',['-v','error','-show_entries','stream=codec_name:format=duration','-of','json',result])
+    assert.ok(probe.includes('aac'))
+    assert.ok(Math.abs(+JSON.parse(probe).format.duration-8)<.1)
+    await click('#projects');await click('.projectBody');await ready()
+    assert.equal(read().audioClips[0].id,track.id)
+    console.log('Verified direct link import, audio waveform, persistent settings, visual input, timed jumps, undo and MP4 audio.')
+},{timeout:42000,setup,before:p=>p.emulateMedia({colorScheme:'dark'})})

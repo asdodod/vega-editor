@@ -1,0 +1,63 @@
+import {chromium} from 'playwright-core'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+const port=48654
+const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,VEGA_PORT:String(port),VEGA_DATA:'tools/check/models'},stdio:['ignore','pipe','inherit'],windowsHide:true})
+await once(server.stdout,'data')
+let browser
+try{
+browser=await chromium.launch({channel:'msedge',headless:true})
+const page=await browser.newPage({viewport:{width:1440,height:900}})
+const errors=[]
+page.on('pageerror',err=>{console.error(err);errors.push(err.message)})
+page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+page.setDefaultTimeout(25000)
+const snap=async key=>{
+    await page.waitForFunction(()=>document.querySelector('video').readyState>=2)
+    await page.evaluate(()=>document.fonts.ready)
+    await page.waitForTimeout(260)
+    await page.screenshot({path:'tools/check/'+key+'.png',fullPage:true})
+}
+await page.goto('http://127.0.0.1:'+port)
+await page.waitForSelector('#apply')
+await page.evaluate(()=>document.documentElement.classList.add('desktop'))
+await page.click('#ai')
+await page.waitForSelector('.modelPrefs small:has-text("Default effort")')
+await page.click('[data-pick=model]')
+await snap('models')
+assert.equal(await page.locator('[data-choice]').count(),10)
+await page.click('[data-key="gpt-6.3-astra"]')
+await page.click('[data-pick=effort]')
+await snap('effort')
+await page.click('[data-key="persistent"]')
+await page.reload()
+await page.waitForSelector('[data-pick=effort]:has-text("Persistent")')
+await page.waitForSelector('.modelPrefs small:has-text("Keep working")')
+await page.click('[data-pick=model]')
+await page.click('[data-key="gpt-6-luna"]')
+await page.click('[data-pick=effort]')
+assert.equal(await page.locator('[data-key=persistent]').count(),0)
+assert.equal(await page.locator('[data-key=ultra]').count(),0)
+await page.click('[data-key="max"]')
+await page.click('#tab-settings')
+await page.selectOption('#material','clear')
+await page.locator('#solidGlass').check()
+assert.equal(await page.getAttribute('html','data-glass'),'solid')
+await snap('low-transparency')
+await page.locator('#solidGlass').uncheck()
+await page.reload()
+await page.waitForSelector('#tab-style')
+assert.equal(await page.getAttribute('html','data-glass'),'clear')
+await page.click('#tab-style')
+await page.click('#color4')
+await page.evaluate(()=>{document.querySelector('#canvas').style.filter='brightness(.08)'})
+await page.click('#record')
+await snap('glass-dark')
+await page.click('#close')
+await page.click('#tab-auto')
+await page.click('[data-pick=effort]')
+await snap('glass-menu')
+assert.deepEqual(errors,[])
+console.log('Model selection, effort, account catalog, storage and compatibility passed')
+}finally{await browser?.close();server.kill()}

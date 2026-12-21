@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="/vega.png" as="image" fetchpriority="high">
+<script src="/launch.mjs"></script>
+<title>Vega</title><link rel="icon" href="/vega.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/details.css"><link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/setup.css"><link rel="stylesheet" href="/timeline.css">
+</head><body class="atHome">
+<div id="launch" role="status" aria-label="Loading Vega">
+  <img src="/vega.png" alt="" width="100" height="100" fetchpriority="high">
+  <strong>Vega</strong>
+  <button id="launchRetry" class="soft" hidden>Retry</button>
+</div>
+<header>
+<div class="logo"><img src="/vega.png">Vega</div><i></i>
+<button id="projects" class="plain" title="Back to projects · Alt+←" aria-label="Back to projects" aria-keyshortcuts="Alt+ArrowLeft"><span class="backLibrary"><b data-i="arrow-left"></b>Projects</span><span id="projectName">Project</span></button>
+<div class="toolbar history"><button id="undo" title="Undo • Ctrl Z"><b data-i="undo-2"></b></button><button id="redo" title="Redo • Ctrl Y"><b data-i="redo-2"></b></button></div>
+<div class="grow"></div>
+<div class="toolbar" id="startTabs"><button data-section="projects" class="active"><b data-i="layers"></b>Projects</button><button data-section="assets"><b data-i="shapes"></b>Assets</button></div>
+<div class="toolbar profileTools"><button id="openChat" title="Chat with Astra" aria-label="Chat with Astra"><b data-i="message-circle"></b><span>Astra</span></button><button id="ideas" title="Ideas and scripts" aria-label="Ideas"><b data-i="lightbulb"></b><span>Ideas</span></button>
+<button id="stock" title="Free assets" aria-label="Assets"><b data-i="shapes"></b></button><button id="creator" aria-label="Creator profiles" title="Creator & audience"><b data-i="circle-user-round"></b><span id="profileName">Profile</span></button>
+<button id="channel" title="YouTube analytics" aria-label="YouTube analytics"><b data-i="chart-no-axes-column"></b></button><button id="quickPrefs" title="Edit defaults"><b data-i="settings-2"></b></button></div>
+<div class="toolbar actions">
+<button id="import" class="plain"><b data-i="folder-open"></b><span>Import</span></button>
+<button id="record" class="soft"><em></em><span>Record</span></button></div>
+<button id="export" class="primary"><b data-i="share"></b><span>Export</span></button>
+<div id="traffic">
+<button id="minWindow" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6.5h10"/></svg></button>
+<button id="maxWindow" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1"/></svg><svg class="restoreIcon" viewBox="0 0 12 12"><path d="M3.5 3V1.5h7v7H9"/><rect x="1.5" y="3.5" width="7" height="7" rx=".7"/></svg></button>
+<button id="closeWindow" title="Close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1.6 1.6l8.8 8.8m0-8.8-8.8 8.8"/></svg></button>
+</div></header>
+<section id="setupVega" aria-labelledby="setupTitle" hidden></section>
+<section id="home" aria-label="Vega library"></section>
+<main>
+
+<section class="center">
+<div id="stage"><canvas id="canvas" width="1280" height="720"></canvas><video hidden id="video" playsinline preload="auto"></video></div>
+<div id="controls">
+<div class="row"><span id="now">00:00.0</span><span class="muted">/</span><span class="muted" id="duration">00:16.0</span></div>
+<div class="row"><button id="prev" title="Back 5 seconds"><b data-i="step-back"></b></button><button id="play" title="Play or pause • Space"><b data-i="play"></b></button><button id="next" title="Forward 5 seconds"><b data-i="step-forward"></b></button></div>
+<div class="row"><button id="mute" title="Preview audio"><b data-i="volume-2"></b></button><button id="speed" title="Preview speed">1×</button><button id="full" title="Full screen"><b data-i="maximize-2"></b></button></div>
+</div>
+</section>
+<aside><nav id="nav"></nav><div id="panel"></div></aside>
+<section id="timeline">
+<div class="tools row"><button id="undoTrack" title="Undo"><b data-i="undo-2"></b></button><button id="redoTrack" title="Redo"><b data-i="redo-2"></b></button><i></i>
+<button id="split" title="Split selection • Ctrl+B or S"><b data-i="scissors"></b><span>Split</span></button>
+<button id="remove" title="Remove selection • Delete"><b data-i="trash-2"></b></button><i></i>
+<button id="addZoom" title="Choose a zoom point (Z) · Shift-click the video for a quick zoom" aria-pressed="false"><b data-i="zoom-in"></b><span>Zoom</span></button>
+<button id="addPhotos" title="Add photos at playhead" aria-label="Add photos"><b data-i="image-plus"></b><span>Photos</span></button>
+<button id="addAudio" title="Import audio or extract sound from a video" aria-label="Import audio"><b data-i="music-2"></b><span>Audio</span></button>
+<button id="addTitle" title="Add text at playhead · T" aria-label="Add text"><b data-i="type"></b><span>Text</span></button>
+<button id="workScenes" title="Scenes, sources, chapters and versions"><b data-i="layers"></b><span>Scenes</span></button>
+<button id="workText" title="Captions and transcript"><b data-i="captions"></b><span>Captions</span></button>
+<button id="restore" title="Restore original"><b data-i="rotate-ccw"></b><span>Reset</span></button>
+<div class="grow"></div>
+<button id="snapEnabled" title="Snap audio clips • N" aria-label="Snap audio clips" aria-pressed="true"><b data-i="magnet"></b></button>
+<button id="shortcuts" title="Keyboard shortcuts • ?" aria-label="Keyboard shortcuts"><b data-i="keyboard"></b></button>
+<button id="smaller" title="Zoom out"><b data-i="minus"></b></button><input type="range" id="scale" value="1" step=".25" min="1" max="6" aria-label="Timeline scale"><button id="larger" title="Zoom in"><b data-i="plus"></b></button>
+</div>
+<div id="lanes"><div id="trackIcons"><b data-i="film"></b><b data-i="audio-lines"></b><b data-i="zoom-in"></b></div>
+<div id="scroll"><div id="tracks"><canvas id="ruler"></canvas><div id="videoSpan"><div id="layerRows"></div><div id="clips"></div><canvas id="wave" title="Recording audio"></canvas><div id="zooms"></div></div><div id="musicRows"></div><div id="head"></div></div></div></div>
+</section>
+</main>
+<input id="pick" type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.flac,.aac,.ogg,.opus,video/*,.mkv,.avi,.m4v,.mov,.webm,image/jpeg,image/png,image/webp,image/avif,image/bmp" hidden>
+<div id="audioMenu" popover="auto" class="modelMenu"></div>
+<input id="audioPick" type="file" multiple accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.aac,.opus,.aiff,.wma,video/*,.mkv,.mov" hidden>
+<input id="photoPick" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/bmp" hidden>
+<input id="overlayPick" type="file" accept="video/*,.mp4,.mov,.webm,.mkv,.avi" hidden>
+<div id="windowEdges"></div><dialog id="dialog"></dialog>
+<div id="notice" hidden></div><div id="drop" hidden><b data-i="import"></b><span>Drop a video or photos</span></div>
+<script type="module" src="/app.mjs"></script></body></html>
+
+

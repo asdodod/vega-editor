@@ -1,0 +1,45 @@
+import {testPage,testProject} from './test-page.mjs'
+import assert from 'node:assert/strict'
+await testPage('themes',48661,async({page:p,click,close,snap,ready})=>{
+    await click('#quickPrefs')
+    await p.selectOption('#appearance','dark')
+    await click('#interfacePlus');await snap('themes-options')
+    await click('#interfaceSize')
+    await close()
+    await snap('themes-projects')
+    await click('[data-section=assets]')
+    await click('[data-kind=background]')
+    await snap('themes-assets')
+    const inset=await p.locator('[data-kind=background]').evaluate(b=>{const r=document.createRange();r.selectNodeContents(b);return (b.offsetWidth-r.getBoundingClientRect().width)/2})
+    assert.ok(inset>=11)
+    await click('#channel');await p.waitForSelector('#ytDrop')
+    await snap('themes-analytics')
+    await click('#chartReview')
+    await snap('themes-graphsolo')
+    await close();await click('[data-section=projects]');await click('.projectBody');await ready()
+    await snap('themes-editor')
+    await click('#channel');await click('#chartReview');await snap('themes-graph')
+    await close()
+    await click('#tab-settings');await p.selectOption('#appearance','light')
+    await click('#tab-auto')
+    await snap('themes-light')
+    await p.reload();await p.evaluate(()=>document.documentElement.classList.add('desktop'));await click('.projectBody');await ready()
+    assert.equal(await p.getAttribute('html','data-theme'),'light')
+    await click('#tab-settings');await p.selectOption('#appearance','system')
+    await p.emulateMedia({colorScheme:'dark'});await p.waitForSelector('html[data-theme=dark]')
+    for(const w of [1280,1024,900,850]){
+        await p.setViewportSize({width:w,height:w>1000?720:620})
+        await p.keyboard.press('Control+=')
+        await p.waitForTimeout(300)
+        const issue=await p.evaluate(()=>Array.from(document.querySelectorAll('header,aside,main,#panel')).filter(b=>b.scrollWidth>b.clientWidth+2).map(x=>[x.localName,x.id,x.scrollWidth-x.clientWidth]))
+        const ok=await p.evaluate(()=>{
+            const caption=document.querySelector('#traffic').getBoundingClientRect()
+            const next=document.querySelector('#export').getBoundingClientRect()
+            return caption.left>=next.right && caption.right<=innerWidth+.5 && caption.width>90 && caption.height>27
+        })
+        console.log(w,{issue,ok})
+        assert.ok(ok);assert.deepEqual(issue,[])
+        if(w===850)await snap('themes-small')
+    }
+},{setup:dir=>testProject(dir,'tools/check/sound-test/library/demo','Screen recording')})
+
