@@ -3,7 +3,8 @@
 [Setup]
 AppId=VegaEditor.Desktop
 AppName={#AppName}
-AppVersion=1.1.0
+AppVersion=1.2.0
+VersionInfoVersion=1.2.0.0
 DefaultDirName={localappdata}\Programs\Vega Editor
 DefaultGroupName=Vega Editor
 PrivilegesRequired=lowest
@@ -29,6 +30,9 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[InstallDelete]
+Type: files; Name: "{app}\stock.mjs"
 
 [Files]
 Source: "..\native\Vega.exe"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
