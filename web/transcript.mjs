@@ -1,4 +1,49 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+export const wantsBeat=s=>/\b(?:beats?|bpm|rhythm|tempo|downbeats?)\b|ритм|темп музыки|(?:под|на|в) бит|битам|удар[ыа]/iu.test(s)
+export const wantsCaptions=s=>/\b(?:captions?|subtitles?|transcribe|subs)\b|субтитр|сабы|субтит|расшифруй|транскриб/iu.test(s)
+export const popStyle=s=>/pop[ -]?(?:up|out)|one word|shorts|по слову|одному слову|шортс|поп[ -]?[ау]п/iu.test(s)
+// Simple commands can run entirely offline. Creative briefs still go to Astra.
+export function audioCommand(s){
+    const cmd=s.trim().toLowerCase().replace(/^(?:please |пожалуйста,? )/u,'').replace(/[.!]+$/u,'').replace(/\s+/gu,' ')
+    if(/^(?:(?:add|use|insert) (?:this |the )?(?:voice ?(?:over|line)|audio|track)(?: and|,) )?(?:(?:add|generate|create|make|show|enable) )?(?:auto[ -]?)?(?:pop[ -]?(?:up|out) )?(?:captions|subtitles|subs)(?: (?:like in shorts|for (?:this |the )?(?:voice ?(?:over|line)|audio|track)|one word at a time))?$/u.test(cmd)||
+        /^(?:(?:добавь|сделай|создай|включи) )?(?:авто[ -]?)?(?:поп[ -]?[ау]п )?(?:субтитры|сабы)(?: (?:как в шортсах|по одному слову|по слову|для озвучки|к озвучке|для голоса))?$/u.test(cmd))
+        return popStyle(cmd)?'popup':'captions'
+    if(/^(?:(?:sync|cut|edit|montage)(?: (?:this|it|the video))? (?:to|on) (?:the )?(?:beat|beats|music)|beat sync|(?:(?:сделай |добавь )?монтаж |смонтируй |синхронизируй )?(?:в бит|под (?:бит|музыку|ритм)))$/u.test(cmd))return 'beat'
+    return ''
+}
+export function syncVoice(o){
+    const voice=o.voiceSource
+    if(!voice?.id||!Array.isArray(voice.words))return o
+    const clips=(o.audioClips||[]).filter(c=>c.id===voice.id&&!c.muted).sort((a,b)=>a.at-b.at)
+    const signature=JSON.stringify([o.cuts,clips.map(c=>[c.at,c.offset,c.length,c.loop])])
+    if(voice.signature===signature)return o
+    const words=[],duration=o.cuts.reduce((d,[a,b])=>d+b-a,0)
+    const sourceAt=(t,end)=>{
+        for(const [a,b] of o.cuts){
+            if(t<b-a||end&&t<=b-a+.000001)return Math.min(b,a+Math.max(0,t))
+            t-=b-a
+        }
+        return o.cuts.at(-1)[1]
+    }
+    for(const c of clips){
+        if(!(c.duration>=.01)||!voice.words.length)continue
+        const end=Math.min(duration,c.at+c.length)
+        for(let origin=c.at-c.offset;origin<end;origin+=c.duration){
+            for(const [i,[a,b,text,p]] of voice.words.entries()){
+                const start=Math.max(c.at,origin+a),stop=Math.min(end,origin+b)
+                if(start>=end||words.length>=45000)break
+                // Keep a single cue across picture cuts, including non-contiguous source ranges.
+                if(stop-start>.008)words.push([sourceAt(start,false),sourceAt(stop,true),text,p,start,stop,i])
+            }
+            if(!c.loop||words.length>=45000)break
+        }
+    }
+    words.sort((a,b)=>a[0]-b[0])
+    const fixes=new Map(Object.entries(o.corrections||{}).map(([k,v])=>[o.importedWords?.[k]?.[6],v]))
+    const corrections={}
+    for(const [i,word] of words.entries())if(fixes.has(word[6]))corrections[i]=fixes.get(word[6])
+    return {...o,voiceSource:{...voice,signature},corrections,importedWords:words}
+}
 export const wordsFor=(m,o)=>o?.importedWords||m.importedWords||m.words||[]
 export const wordText=(m,o,i)=>o?.corrections?.[i]??m.corrections?.[i]??wordsFor(m,o)[i]?.[2]??''
 export function phrases(m,o={},max=16){
@@ -154,6 +199,12 @@ export function timedWords(m,o){
     let offset=0,cut=0
     const words=wordsFor(m,o)
     for(const [i,[a,b]] of words.entries()){
+        if(o.voiceSource&&words[i].length>=6){
+            const text=wordText(m,o,i).trim(),start=words[i][4],end=words[i][5]
+            if(text)result.push({i,cut:o.cuts.length-1,start,end,text})
+            else if(result.length&&start-result.at(-1).end<=.48)result.at(-1).end=end
+            continue
+        }
         const center=(a+b)/2
         while(cut<o.cuts.length&&o.cuts[cut][1]<=center){
             offset+=o.cuts[cut][1]-o.cuts[cut][0];cut++

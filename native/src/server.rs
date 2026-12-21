@@ -1,6 +1,5 @@
 //! Private, loopback-only application origin. No file paths are accepted from the WebView.
 use anyhow::{Context,Result,ensure,bail};
-use base64::{Engine,engine::general_purpose::STANDARD};
 use std::{fs::File,io::{Read,Write,Seek,SeekFrom},path::{Path,PathBuf},sync::{Arc,Mutex},thread};
 use tiny_http::{Method,Request,Response,ResponseBox,Header,StatusCode,Server};
 use serde_json::{Value as V,json};
@@ -102,15 +101,6 @@ impl App{
         if let Some(key)=path.strip_prefix("/speech-preview/").filter(|k|project::valid_id(k)){
             return file(req,&self.library.exports.join(format!("Speech-{key}")).join("out").join("preview.mp4"),true)
         }
-        if let Some(key)=path.strip_prefix("/stock-thumb/").filter(|k|project::valid_id(k)){
-            if let Ok(result)=self.worker.request("/thumbnail",&json!({"key":key})){
-                let mime=result["type"].as_str().unwrap_or("").split(';').next().unwrap_or("").trim();
-                if matches!(mime,"image/jpeg"|"image/png"|"image/webp"){
-                    let content=STANDARD.decode(result["image"].as_str().unwrap_or(""))?;
-                    return Ok(bytes(content,mime,200).with_header(hdr("Cache-Control","private, max-age=3600")))
-                }
-            }
-        }
         Ok(text_response(404))
     }
     fn upload(self:&Arc<Self>,req:&mut Request,query:&str)->Result<V>{
@@ -202,7 +192,7 @@ impl App{
                 }
                 Ok(result)
             }
-            "/sources"|"/area"|"/pause"|"/resume"|"/stop"|"/asset-save"|"/stock-search"|"/stock-page"|"/stock-add"|"/source-add"|
+            "/sources"|"/area"|"/pause"|"/resume"|"/stop"|"/asset-save"|"/source-add"|
             "/overlay-path"|"/speech-edit"|"/photos"|"/chat"|"/connection"|"/models"|"/ideas"|"/review-chart"|"/review"|"/critique"|"/youtube"|"/blender-open"|"/analyze"|"/sidecar"|"/codex"|"/blender"=>self.worker.request(route,&data),
             _=>bail!("Unknown Vega action.")
         }

@@ -24,14 +24,38 @@ export function audioLink(s){
     if(u.protocol!=='https:'||u.username||u.password||u.port||u.href.length>4096||
        !u.hostname.includes('.')||isIP(u.hostname)||/(?:^|\.)(localhost|local|internal|test|invalid|lan|home|arpa)\.?$/i.test(u.hostname))
         throw Error('Only public HTTPS audio links without a login are supported.')
-    if(/(?:^|\.)(?:youtube\.com|youtu\.be|spotify\.com|music\.apple\.com|soundcloud\.com)\.?$/i.test(u.hostname))
-        throw Error('This is a streaming page. Paste a direct MP3, WAV, M4A, OGG or FLAC link, or ask for music from the web.')
     u.hash=''
     return u
 }
+const audioFile=/\.(?:mp3|wav|m4a|aac|ogg|oga|opus|flac|aiff?)$/i
+export function pageAudio(html,base){
+    const downloads=new Set(),files=new Set()
+    for(const [tag] of html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').matchAll(/<a\s[^<>]{1,4096}>/gi)){
+        const raw=tag.match(/\shref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'<>]+))/i)?.slice(1).find(Boolean)
+        if(!raw)continue
+        try{
+            const u=audioLink(new URL(raw.replace(/&amp;|&#38;/gi,'&'),base).href)
+            const download=/\sdownload(?:\s|=|>)/i.test(tag)
+            if(audioFile.test(u.pathname)||download&&/\stype\s*=\s*["']audio\//i.test(tag)){
+                files.add(u.href)
+                if(download)downloads.add(u.href)
+            }
+        }catch{continue}
+    }
+    const options=downloads.size?downloads:files
+    // A single CC0 work on OpenGameArt can offer several encodings.
+    if(options.size>1&&new URL(base).origin===oga&&new URL(base).pathname.startsWith('/content/')){
+        const preferred=gameAudio({},html)
+        const formats=new Set([...options].map(v=>path.extname(new URL(v).pathname).toLowerCase()))
+        if(preferred&&options.has(preferred.url)&&formats.size===options.size)return preferred.url
+    }
+    if(options.size>1)throw Error('This page offers several tracks. Right-click the one you want, copy its download link and paste it here.')
+    if(!options.size)throw Error('No downloadable audio found. Paste a public audio file link or import a local file.')
+    return [...options][0]
+}
 const check=job=>{if(job.cancelled)throw Error('Import cancelled.')}
 const clean=s=>String(s||'').replace(/[\x00-\x1f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,86)
-const headers={ 'User-Agent':'VegaDesktop/1.1 (CC0 music import)', 'Accept-Encoding':'identity' }
+const headers={ 'User-Agent':'VegaDesktop/1.1 (music import)', 'Accept-Encoding':'identity' }
 // Pin the resolved IP for this socket. Apply the same checks after every redirect.
 // No ambient cookies, service credentials or proxy settings are passed to a media host.
 async function get(value,type,job,signal,hosts,remaining=3){
@@ -60,25 +84,28 @@ async function get(value,type,job,signal,hosts,remaining=3){
     }
     if(res.statusCode!==200)stop('Music host responded with HTTP '+res.statusCode+'. Check the link or use another source.')
     const mime=(res.headers['content-type']||'').split(';')[0].trim().toLowerCase()
-    const max=type==='audio'?limit:1700000
-    if(Number(res.headers['content-length'])>max)stop(type==='audio'?'Use a track under 48 MB.':'Catalogue page is too large.')
-    if(type==='audio'&&!/^(?:audio\/(?:mpeg|mp3|aac|mp4|x-m4a|wav|wave|x-wav|flac|x-flac|ogg|opus|aiff|x-aiff|webm)|application\/(?:ogg|octet-stream))$/.test(mime))
+    const page=type==='link'&&mime==='text/html'
+    const audio=type==='audio'||type==='link'&&!page
+    const max=audio?limit:1700000
+    if(Number(res.headers['content-length'])>max)stop(audio?'Use a track under 48 MB.':'Music page is too large.')
+    if(audio&&!/^(?:audio\/(?:mpeg|mp3|aac|mp4|x-m4a|wav|wave|x-wav|flac|x-flac|ogg|opus|aiff|x-aiff|webm)|application\/(?:ogg|octet-stream))$/.test(mime))
         stop('This is not a downloadable audio file. Use a direct HTTPS audio link.')
-    if(type==='html'&&mime!=='text/html'||type==='json'&&mime!=='application/json')stop('Unexpected catalogue response.')
+    if(type==='html'&&mime!=='text/html')stop('Unexpected catalogue response.')
     const chunks=[]
     let n=0
     for await(const chunk of res){
         check(job)
-        if((n+=chunk.length)>max)stop(type==='audio'?'Use a track under 48 MB.':'Catalogue response too large.')
+        if((n+=chunk.length)>max)stop(audio?'Use a track under 48 MB.':'Music page is too large.')
         chunks.push(chunk)
-        if(type==='audio'){
+        if(audio){
             job.detail='Downloading · '+(n/1048576).toFixed(1)+' MB'
             job.progress=.1+.36*Math.min(1,n/(+res.headers['content-length']||limit))
         }
     }
     if(!res.complete||!n)throw Error('The audio connection closed before the file arrived.')
     const bytes=Buffer.concat(chunks,n)
-    return type==='audio'?bytes:bytes.toString('utf8')
+    if(page)return get(pageAudio(bytes.toString('utf8'),u),'audio',job,signal,hosts,remaining)
+    return audio?bytes:bytes.toString('utf8')
 }
 const oga='https://opengameart.org'
 const release='https://creativecommons.org/publicdomain/zero/1.0/'
@@ -101,7 +128,6 @@ export function gameAudio(row,html){
     const by=html.match(/field-name-author-submitter[\s\S]{0,650}?href="\/users\/[^"]+">([^<]+)<\/a>/i)?.[1]
     return {...row,by:decode(by)||'OpenGameArt',provider:'OpenGameArt',license:'CC0',licenseURL:release,url:candidates.sort((a,b)=>a.order-b.order)[0].url,hosts:['opengameart.org']}
 }
-let openverseRetry=0
 async function* sources(style,job,signal,avoid){
     const q=new URLSearchParams({keys:style,'field_art_type_tid[]':12,'field_art_licenses_tid[]':4,sort_by:'count',sort_order:'DESC'})
     try{
@@ -114,18 +140,6 @@ async function* sources(style,job,signal,avoid){
             }catch(err){if(err.retryAfter)break;check(job)}
         }
     }catch{check(job)}
-    if(Date.now()>openverseRetry){
-        try{
-            const params=new URLSearchParams({q:style+' music',source:'freesound',license:'cc0',mature:'false',page_size:12})
-            const data=await get('https://api.openverse.org/v1/audio/?'+params,'json',job,signal,['api.openverse.org'])
-            for(const hit of (JSON.parse(data).results||[]).slice(0,12)){
-                if(hit.mature||hit.license!=='cc0'||hit.license_url!==release||hit.duration<8000||hit.duration>900000||
-                  !/^https:\/\/cdn\.freesound\.org\/previews\/\d+\/[\d_]+-hq\.mp3$/.test(hit.url)||
-                  !/^https:\/\/freesound\.org\/people\/[\w.-]+\/sounds\/\d+\/?$/.test(hit.foreign_landing_url)||avoid.has(hit.foreign_landing_url))continue
-                yield {name:clean(hit.title),by:clean(hit.creator),url:hit.url,source:hit.foreign_landing_url,provider:'Freesound',license:'CC0',licenseURL:release,hosts:['cdn.freesound.org']}
-            }
-        }catch(err){if(err.retryAfter)openverseRetry=Date.now()+err.retryAfter*1000;check(job)}
-    }
     // Previously verified Freesound metadata. Both files are fetched from the
     // original host and distinct from the shipped four music loops.
     if(['lofi','chill'].includes(style))for(const [id,name] of [['679187','Aesthetic Lofi Loop'],['680333','Fat Lofi Loop']]){
@@ -135,7 +149,7 @@ async function* sources(style,job,signal,avoid){
     }
 }
 async function materialize(dir,item,job,signal){
-    const bytes=await get(item.url,'audio',job,signal,item.hosts)
+    const bytes=await get(item.url,item.hosts?'audio':'link',job,signal,item.hosts)
     check(job)
     const key=randomUUID()
     const upload=path.join(dir,'audio-'+key+'.upload')
@@ -166,7 +180,12 @@ export async function importTrack(dir,request,o,job={}){
             const u=audioLink(request.url)
             const file=decodeURIComponent(u.pathname.split('/').at(-1)||'Audio')
             const name=/^[^?]{1,78}\.(mp3|wav|m4a|aac|flac|ogg|opus|aiff?)$/i.test(file)?clean(file):'Web audio'
-            return await materialize(dir,{name,url:u.href,provider:u.hostname,license:'User link'},job,signal)
+            // The actual download may need a query string. Never store its tokens in the edit or chat.
+            const source=u.search?u.origin+u.pathname:u.href
+            if(request.searched&&!u.search&&audioItems(o).some(c=>c.sourceInfo?.source===source))
+                throw Error('That web track is already in the edit. Try a different track.')
+            return await materialize(dir,{name,url:u.href,provider:u.hostname,
+                ...(request.searched?{source,license:'Check usage terms'}:{license:'User link'})},job,signal)
         }
         const style=musicStyles.includes(request.style)?request.style:'lofi'
         const avoid=new Set(audioItems(o).map(c=>c.sourceInfo?.source).filter(Boolean))
@@ -191,10 +210,14 @@ export async function importTrack(dir,request,o,job={}){
 }
 export function addBed(o,track,level){
     const duration=lengthOf(o.cuts)
-    const clips=audioItems(o).filter(c=>!(c.webBed||findAsset(c.id)?.type==='music'&&c.loop&&c.at===0))
+    const items=audioItems(o)
+    const isBed=c=>c.webBed||findAsset(c.id)?.type==='music'&&c.loop&&c.at===0
+    const previous=items.find(isBed)
+    const clips=items.filter(c=>!isBed(c))
     if(clips.length>=64)throw Error('The timeline already has 64 audio clips.')
-    const volume=clamp(level>0?level:17,1,100)
+    const volume=level>0?clamp(level,1,100):previous?.volume??17
     const clip={...newAudio(track,0,volume),webBed:true,sourceInfo:track.sourceInfo,
-        length:duration,loop:duration>track.duration,fadeIn:Math.min(duration/4,.22),fadeOut:Math.min(duration/3,.72),duck:true}
+        length:duration,loop:duration>track.duration,fadeIn:Math.min(duration/4,.22),fadeOut:Math.min(duration/3,.72),duck:previous?.duck??true,
+        ...(previous?.muted?{muted:true}:{})}
     return withAudio(o,[...clips,clip])
 }

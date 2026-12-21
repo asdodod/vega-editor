@@ -45,7 +45,7 @@ export function* audioBlocks(plan,d,dir='.'){
     const size=9600,n=Math.round(sr*d),bank=new Map()
     const buf=Buffer.alloc(size*4),samples=new Int16Array(buf.buffer,buf.byteOffset,size*2)
     const clips=[...plan.tracks.filter(c=>!c.muted&&c.volume).map(c=>({c,at:Math.round(c.at*sr),end:Math.round((c.at+c.length)*sr),offset:Math.round(c.offset*sr)})),
-        ...plan.cues.map(v=>({cue:v,at:Math.round(v.at*sr),end:Math.round(v.end*sr),offset:0}))].sort((a,b)=>a.at-b.at)
+        ...plan.cues.map(v=>({cue:v,at:Math.round(v.at*sr),end:Math.round(v.end*sr),offset:Math.round((v.offset||0)*sr)}))].sort((a,b)=>a.at-b.at)
     try{
         let first=0
         for(let i=0;i<n;i+=size){

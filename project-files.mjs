@@ -23,7 +23,8 @@ export function validateExtras(m,o){
         throw Error('Check the audio track and trim points.')
     }
     if(o.music&&findAsset(o.music)?.type!=='music'||o.wallpaper&&findAsset(o.wallpaper)?.type!=='background'||
-        !array(o.sounds,1000,c=>findAsset(c.id)?.type==='sound'&&num(c.start,0,m.duration)&&num(c.volume,0,100))||
+        !array(o.sounds,1000,c=>findAsset(c.id)?.type==='sound'&&num(c.start,0,m.duration)&&num(c.volume,0,100)&&
+            num(c.offset??0,0,findAsset(c.id).duration)&&num(c.length??findAsset(c.id).duration,.001,findAsset(c.id).duration-(c.offset??0)+.001))||
         !optional(o.musicVolume,0,100)||!optional(o.clickVolume,0,100))throw Error('Check the background, music and sound effects.')
     if(!array(o.importedWords,45000,([a,b,t],i,list)=>num(a,i?list[i-1][0]:0,m.duration)&&num(b,a,m.duration+.001)&&typeof t==='string'&&t.length<=120))throw Error('Invalid subtitle timing.')
     if(o.corrections&&(typeof o.corrections!=='object'||!Object.entries(o.corrections).every(([i,s])=>/^\d{1,6}$/.test(i)&&str(s,150))))throw Error('Invalid transcript correction.')

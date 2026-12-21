@@ -11,7 +11,6 @@ import {metadata,root,library,exportsDir,project,prepare,read,save,saveAsset,ren
 import {youtubeService} from './youtube.mjs'
 import {storeAudio,decodeAudio} from './audio-import.mjs'
 import {record,sources,area} from './record.mjs'
-import {searchStock,stockPage,stockThumb,stockSource} from './stock.mjs'
 import {findAsset} from './web/assets.mjs'
 import {listProjects,modifyProject} from './projects.mjs'
 import {addSource,sidecar} from './project-files.mjs'
@@ -95,12 +94,6 @@ async function handle(req,res){
         if(/^\/pop-(cyrillic|latin)\.woff2$/.test(route))return media(req,res,'node_modules/@fontsource/montserrat/files/montserrat-'+route.slice(5,-6)+'-900-normal.woff2')
         if(/^\/art\/slate-(?:[0-9]|1[0-5])\.png$/.test(route))return media(req,res,'web'+route)
         if(/^\/sound\/[a-z]+\.wav$/.test(route)&&findAsset(route.slice(7,-4)))return media(req,res,'web'+route)
-        if(/^\/stock-thumb\/[a-f0-9-]{36}$/.test(route)){
-            try{
-                const {type,bytes}=await stockThumb(route.slice(13))
-                res.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length,'Cache-Control':'private, max-age=3600'});return res.end(bytes)
-            }catch{return json(res,{},404)}
-        }
         if(['/audio-tracks.mjs','/shortcuts.mjs','/timeline.css','/transform.mjs','/effects.mjs','/effects-ui.mjs','/speech-ui.mjs','/speech-art.mjs','/screen-edit.mjs','/launch.mjs','/layers.mjs','/titles.mjs','/shorts-preview.mjs','/setup.mjs','/setup.css','/studio.css'].includes(route))return media(req,res,'web'+route)
         if(route==='/inter.woff2')return media(req,res,'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
         if(route==='/inter-cyrillic.woff2')return media(req,res,'node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2')
@@ -131,8 +124,6 @@ async function handle(req,res){
     }
     const data=await body(req)
     if(route==='/asset-save')return job(res,'Saving asset',state=>saveAsset(data.key,state))
-    if(route==='/stock-search')return json(res,await searchStock(data))
-    if(route==='/stock-page'){open('explorer.exe',[stockPage(data.key,data.page)]);return json(res,{})}
     if(route==='/list')return json(res,{list:listProjects(),recording:active?.id,atlas:true})
     if(route==='/project')return json(res,modifyProject(data))
     if(route==='/cancel'){jobs.get(data.job)?.cancel?.();return json(res,{})}
@@ -198,7 +189,6 @@ async function handle(req,res){
         if(!/^v-\d{13}$/.test(data.key))throw Error('Invalid version')
         return json(res,{edit:validate(m,read(dir,data.key))})
     }
-    if(route==='/stock-add')return json(res,await stockSource(dir,data.key))
     if(route==='/source-add')return json(res,await addSource(dir,data.jpeg))
     if(route==='/analyze')return job(res,'Analyzing locally',state=>analyze(dir,m,data,state))
     const options=validate(m,data.edit)
@@ -257,10 +247,6 @@ function startWorker(){
         try{entry=JSON.parse(line)}catch{return}
         const {seq,route,body}=entry
         const send=(value,status=200)=>process.stdout.write(JSON.stringify({seq,status,value})+'\n')
-        if(route==='/thumbnail'){
-            stockThumb(body.key).then(({bytes,type})=>send({type,image:bytes.toString('base64')})).catch(()=>send({},404))
-            return
-        }
         if(route==='/quit'){quit();return}
         const req={url:route,method:'POST',headers:{host,'x-vega':'1'},input:body}
         const response={setHeader(){},send}

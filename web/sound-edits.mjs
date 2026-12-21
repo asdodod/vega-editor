@@ -58,7 +58,7 @@ export function effectInventory(o){
         const visible=o.cuts.some(([a,b])=>cue.start>=a&&cue.start<b)
         const at=clockAt(o.cuts,cue.start)
         return {index:i+1,id:cue.id,name:asset?.name||cue.id,visible,
-            start:visible?round(at):null,end:visible?round(Math.min(d,at+(asset?.duration||0))):null,
+            start:visible?round(at):null,end:visible?round(Math.min(d,at+(cue.length??asset?.duration??0))):null,
             volume:cue.volume}
     })
 }
@@ -73,7 +73,7 @@ export function protectAudio(plan,request,o){
     const musicAllowed=!keep&&/\b(?:music|song|soundtrack|bgm)\b|музык|песн|саундтрек/u.test(s)
     const visualAllowed=/\b(?:visual|overlay|webcam|video effects?|vfx|text|highlight|border)\b|визуал|оверлей|вебк|рамк|подсвет|надпис|видеоэффект/u.test(s)
     const next=plan.operations.filter(item=>{
-        if((item.action==='music'||item.action==='web_music')&&!musicAllowed)return false
+        if(item.action==='music'&&!musicAllowed||item.action==='web_music'&&keep)return false
         if(['remove_effect','clear_layers','remove_layer'].includes(item.action)&&!visualAllowed)return false
         if(item.action==='volume'&&!/\b(?:recording|voice|source|original audio)\b|голос|запис|исходн/u.test(s))return false
         return true

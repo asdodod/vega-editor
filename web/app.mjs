@@ -21,7 +21,7 @@ import {motionDefaults,automaticZooms,cleanScreen,blurEnabled,withMotionBlur} fr
 import {zoomPointPicker,zoomInterval,previewPoint} from './screen-edit.mjs'
 import {edit,defaults,screenDemo,draw,clockAt,locate,clamp,dimensions,lengthOf,colors} from './engine.mjs'
 import {templates,templateById,capCuts} from './shorts.mjs'
-import {popDefaults,wordsFor} from './transcript.mjs'
+import {popDefaults,wordsFor,syncVoice} from './transcript.mjs'
 import {shortStudio} from './shorts-preview.mjs'
 import {cutBuffer} from './cut-buffer.mjs'
 import {speechStudio,speechPrompt,parseSpeech} from './speech-ui.mjs'
@@ -187,14 +187,11 @@ const watchOptions={model:prefs.reviewModel||'gpt-6.3-astra',effort:prefs.review
 const watcher=modelPicker({prefs:watchOptions,remember:()=>{prefs.reviewModel=watchOptions.model;prefs.reviewEffort=watchOptions.effort;remember()},api,esc:escape,icon})
 const reviews=retentionTools({$,on,watcher,runAnalysis,prefs,profiles,popup,task,esc:escape,button,picker,select,toggle,icon,pause,seek,time,notify,snapshot,fail,change,
     context:()=>activeView()?{...activeView(),assets,video}:null})
-const stock=assetLibrary({$,icon,button,esc:escape,api,popup,fail,notify,pause,frame:()=>activeView()&&video.readyState>=2?video:null,context:activeView,
+const stock=assetLibrary({$,icon,esc:escape,popup,fail,notify,pause,frame:()=>activeView()&&video.readyState>=2?video:null,context:activeView,
     apply:item=>attach(item),saveAsset:async item=>{
         const r=await task('asset-save',{key:item.id},'Saving '+item.name)
         popup('Asset saved','<p>'+escape(r.file)+'</p>'+button('assetFolder','Open folder','folder-open'))
         on('assetFolder',folder)
-    },photo:async item=>{
-        const ref=await api('stock-add',{id:m.id,key:item.id})
-        insertSource(ref)
     }
 })
 const speech=speechStudio({$,task,popup,esc:escape,button,on,select,toggle,pause,notify,time,snapshot,fail,
@@ -226,7 +223,21 @@ async function snapshot(){
     if(m.id===id)versions=result.versions
     return result
 }
-const work=workshop({$,change,seek,pause,play,button,api,time,esc:escape,select,toggle,icon,popup,on,fail,snapshot,stock,
+async function audioEdit(index,beat=false){
+    const before=o
+    pause()
+    try{
+        const result=await task('chat',{id:m.id,edit:o,audioIndex:index,localAudio:true,lang:prefs.language||'auto',
+            message:beat?'Beat sync':'Pop-up captions'},beat?'Finding beats':'Transcribing audio')
+        if(o!==before)throw Error('The project changed. Try again.')
+        await snapshot()
+        change(result.edit)
+        if(Number.isFinite(result.position))seek(result.position+.03)
+        notify(result.reply)
+        return true
+    }catch(e){fail(e);return false}
+}
+const work=workshop({$,change,seek,pause,play,button,api,time,esc:escape,select,toggle,icon,popup,on,fail,snapshot,stock,audioEdit,
     folder:()=>folder(),freshScene,withScene,analyze:runAnalysis,
     context:()=>({m,o,versions,position,video,assets,playing})})
 const layers=layerStudio({$,on,icon,button,select,esc:escape,context:activeView,paint,pause,seek,change,time,notify,
@@ -234,7 +245,7 @@ const layers=layerStudio({$,on,icon,button,select,esc:escape,context:activeView,
     editable:()=>!playing&&!reverseFrame&&panel==='media'&&!dialog.open,clickable:()=>!playing&&!reverseFrame&&zoom<0&&!!activeView(),
     inspect:()=>{tracks.clear();panel='media';zoom=-1;inspector();timeline();paint()},
     details:i=>work.open('scenes',i),photos:()=>work.open('sources')})
-const tracks=audioTracks({$,on,icon,button,esc:escape,toggle,time,context:activeView,notify,change,seek,pause,stock,locate,
+const tracks=audioTracks({$,on,icon,button,esc:escape,toggle,time,context:activeView,notify,change,seek,pause,stock,locate,audioEdit,
     inspect:()=>{layers.clear();zoom=-1;panel='sound';inspector();timeline();paint();$('panel').scrollTop=0},
     snapping:()=>magnet,listen:next=>{if(playing){mixer.configure(m,next);mixer.sync(position,true)}},
     split,copy:()=>copySelection(),duplicate:()=>copySelection('duplicate')})
@@ -290,13 +301,6 @@ function withScene(opt,scene){
     const scenes=(opt.scenes||[]).filter(s=>s.end<=scene.start||s.start>=scene.end)
     scenes.push(scene);scenes.sort((a,b)=>a.start-b.start)
     return {...opt,scenes}
-}
-function insertSource(ref,mark){
-    if(!activeView())return
-    if((o.sources||[]).length>=30)return notify('Up to 30 source images per project.')
-    const s={...freshScene(o,'source',position),asset:ref.id,mark}
-    const next=withScene({...o,sources:[...(o.sources||[]),ref]},s)
-    dialog.close();change(next);notify('Source added · Undo to restore the previous cut')
 }
 function applyAsset(opt,item,at,copy=''){
     if(item.type==='background')return {...opt,wallpaper:item.id,pad:opt.pad||8,radius:opt.radius||20}
@@ -674,11 +678,9 @@ function timeline(){
         let h=1+(m.audio[idx]||0)/peak*29
         g.fillRect(x,17-h/2,1.6,h)
     }
-    g.fillStyle='#9355e9'
-    for(const cue of o.sounds||[])if(o.cuts.some(([a,b])=>cue.start>=a&&cue.start<b)){
-        const x=clockAt(o.cuts,cue.start)/d*w
-        g.fillRect(x,0,1.5,34);g.beginPath();g.arc(x+.75,6,3.2,0,Math.PI*2);g.fill()
-    }
+    $('wave').hidden=!m.sound||peak<=.001
+    const sourceIcon=$('trackIcons').querySelector('.sourceIcon')
+    if(sourceIcon)sourceIcon.hidden=$('wave').hidden
     $('zooms').innerHTML=o.zooms.map(([a,b,x,y,z],i)=>{
         let l=clockAt(o.cuts,a),r=clockAt(o.cuts,b),zData=o.zooms[i]
         if(r-l<.05)return ''
@@ -781,7 +783,7 @@ function commitEdit(next){
     focusTool.close()
     layers.clear();tracks.clear()
     undo.push(structuredClone(o));if(undo.length>50)undo.shift()
-    redo=[];o=next
+    redo=[];o=syncVoice(next)
 }
 function change(next,keep=false){
     commitEdit(next)

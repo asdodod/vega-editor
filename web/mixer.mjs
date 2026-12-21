@@ -33,11 +33,12 @@ export function soundPlan(m,o){
     const duration=editDuration(o),videoLength=lengthOf(o.cuts),tracks=audioItems(o)
     const music=findAsset(o.music)?.type==='music'?findAsset(o.music):null
     const cues=[]
-    const add=({id,start,volume})=>{
+    const add=({id,start,volume,offset=0,length})=>{
         const asset=findAsset(id)
         if(!volume||asset?.type!=='sound'||!o.cuts.some(([a,b])=>start>=a&&start<b))return
         const at=clockAt(o.cuts,start)
-        cues.push({id,at,end:at+asset.duration,volume:volume/100})
+        const span=Math.min(length??asset.duration,asset.duration-offset)
+        if(span>0)cues.push({id,at,end:at+span,offset,length:span,volume:volume/100})
     }
     for(const cue of o.sounds||[])add(cue)
     if(o.soundFx){

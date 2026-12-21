@@ -13,7 +13,7 @@ await testPage('video-layer-'+(native?'native':'js'),native?49870:49871,async({p
     const file=path.join(folder,'sample.mp4')
     await ff(['-f','lavfi','-i','testsrc2=s=320x180:d=6:r=30','-c:v','libx264','-an','sample.mp4'],folder)
     await click('.projectBody');await ready();await click('#openChat')
-    await p.setInputFiles('#chatVideoFile',file)
+    await p.setInputFiles('#chatFiles',file)
     await p.waitForSelector('#useAsWebcam')
     await snap('webcam-chat')
     await click('#useAsWebcam')

@@ -403,7 +403,7 @@ header #openChat{color:var(--accentText)}
 .chatThread{border-left:1px solid var(--line);padding-left:20px;gap:9px}
 .chatTop,#linkState,.chatHints,.chatPlayer,.chatTools,#photoActions{display:flex;align-items:center;gap:8px}
 .chatTop,.chatTools,#photoActions{justify-content:space-between}
-.chatTop button,.chatHints button,.chatUndo,#insertPhotos,#attachPhoto{font-size:12px;min-height:28px;height:auto;gap:6px;padding:6px 9px;border-radius:12px;line-height:1.3}
+.chatTop button,.chatHints button,.chatUndo,#insertPhotos,#attachFiles{font-size:12px;min-height:28px;height:auto;gap:6px;padding:6px 9px;border-radius:12px;line-height:1.3}
 #linkState{padding-left:4px;color:var(--muted)}
 #linkState i{width:7px;height:7px;border-radius:50%;background:var(--muted);margin:0}
 #linkState[data-ok=true] i{background:#29b876;box-shadow:0 0 0 3px #29bd7024}
@@ -439,8 +439,8 @@ header #openChat{color:var(--accentText)}
 .chatWelcome h3{font-size:clamp(19px,1.7vw,25px);letter-spacing:-.05em;font-weight:650;line-height:1.16}
 #conversation .chatWelcome p{color:var(--muted);font-size:13px;max-width:320px}
 .chatHints{flex-wrap:wrap;gap:6px;margin-top:6px}
-.chatHints button,.chatUndo,#insertPhotos,#attachPhoto{background:#8564e517;color:var(--accentText);padding:8px 12px;border-radius:18px;white-space:normal;text-align:left}
-.chatHints button:hover,.chatUndo:hover,#insertPhotos:hover,#attachPhoto:hover{background:#8564e530}
+.chatHints button,.chatUndo,#insertPhotos,#attachFiles{background:#8564e517;color:var(--accentText);padding:8px 12px;border-radius:18px;white-space:normal;text-align:left}
+.chatHints button:hover,.chatUndo:hover,#insertPhotos:hover,#attachFiles:hover{background:#8564e530}
 .chatFrame{flex:1;min-height:110px;background:#131315;display:flex;align-items:center;justify-content:center;border-radius:17px;overflow:hidden}
 #chatFrame{max-width:100%;max-height:100%;cursor:pointer}
 .chatPlayer #chatPlay{flex:none;width:28px;height:28px;padding:0}

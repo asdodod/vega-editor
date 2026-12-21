@@ -1,15 +1,27 @@
 import {videoPath,stripVideoPaths,localCameraRequest} from './effects.mjs'
 import {saveFunction} from './effects-ui.mjs'
 import {defaults,draw,dimensions,lengthOf,clamp,locate,screenDemo} from './engine.mjs'
-import {wordsFor,captionPreset} from './transcript.mjs'
+import {wordsFor,captionPreset,audioCommand} from './transcript.mjs'
 import {parseSpeech,speechPrompt} from './speech-ui.mjs'
-import {imageDataURL,photoTypes} from './editing.mjs'
+import {imageDataURL,isPhoto} from './editing.mjs'
+import {isAudio} from './audio-tracks.mjs'
+import {audioItems,newAudio,withAudio} from './mixer.mjs'
 import {musicRequest} from './music-request.mjs'
 import {soundCommand,applySoundCommand} from './sound-edits.mjs'
 import {cleanScreen,withMotionBlur} from './motion.mjs'
 
 const historyKey=id=>'vega.astra.'+id
 const maxPhotos=6
+async function reference(file){
+    const bytes=await file.slice(0,96000).arrayBuffer()
+    const info={name:file.name,type:file.type,size:file.size}
+    try{
+        const encoding=new Uint8Array(bytes)[0]===255?'utf-16le':'utf-8'
+        const text=new TextDecoder(encoding,{fatal:true}).decode(bytes,{stream:file.size>bytes.byteLength})
+        if(!text.includes('\0'))return {...info,text:text.slice(0,24000),truncated:file.size>bytes.byteLength||text.length>24000}
+    }catch{}
+    return info
+}
 // Handle only short, unambiguous preset requests locally. More detailed
 // directions stay with the user's chosen assistant.
 export function quickEdit(input){
@@ -83,6 +95,10 @@ export function astraChat(ui){
         const canWatch=!!current&&(!empty||!!(current.o.effects?.length||current.o.layers?.length||current.o.scenes?.length))
         let web=ui.prefs.chatWeb!==false
         const photos=state.photos||[]
+        const audio=state.audio||[],docs=state.docs||[]
+        const hasExtras=()=>audio.length+docs.length>0
+        const hasFiles=()=>!!(photos.length||attachedVideo||hasExtras())
+        const audioOnly=()=>audio.length&&!photos.length&&!attachedVideo&&!docs.length&&!input.value.trim()
         let attachedVideo=state.video||null,uploaded=state.uploaded
         const hints=empty?['Create a 10-second title sequence','Add a lilac background','Fade out the ending']:['Cut the long pauses','Zoom in here for 2 seconds','Make a circular webcam with a white outline']
         const project=blank?'<div class="creation"><h3>From scratch</h3><label class="shortField">Project name<input type="text" id="blankName" maxlength="96" placeholder="Untitled" value="'+esc(state.name||'')+'"></label>'+
@@ -91,8 +107,8 @@ export function astraChat(ui){
             button('blankOnly','Open blank editor','arrow-right')+'</div>':
             '<div class="chatFrame"><canvas id="chatFrame"></canvas></div><div class="chatPlayer"><button id="chatPlay" aria-label="Play or pause" title="Play or pause">'+icon('play')+'</button><input type="range" step=".01" min="0" id="chatAt" aria-label="Timeline position"><small id="chatTime"></small></div>'+
             '<div class="chatExtras">'+(!empty?select('startChat','Start from',[['current','Current edit'],['original','Original video']],state.reset?'original':'current'):'')+
-            (canWatch?toggle('chatFrames','See video',state.frames??ui.prefs.chatVision!==false)+'<small id="visionInfo"></small>':'')+(current.m.sound||wordsFor(current.m,current.o).length?toggle('chatSpeech','Share transcript',!!state.speech):'')+'</div>'
-        const welcome='<div class="chatWelcome"><h3>'+(blank?'What are we making?':'What should change?')+'</h3><p>'+(blank?'Describe a scene, or drop photos here to make a slideshow.':'Ask for an edit at the playhead, or attach a photo to use as a reference.')+'</p><div class="chatHints">'+hints.map((h,i)=>'<button data-chat-hint="'+i+'">'+esc(h)+'</button>').join('')+'</div></div>'
+            (canWatch?toggle('chatFrames','See video',state.frames??ui.prefs.chatVision!==false)+'<small id="visionInfo"></small>':'')+toggle('chatSpeech','Share transcript',!!state.speech)+'</div>'
+        const welcome='<div class="chatWelcome"><h3>'+(blank?'What are we making?':'What should change?')+'</h3><p>Drop files here or attach music, photos, video and notes with the paperclip.</p><div class="chatHints">'+hints.map((h,i)=>'<button data-chat-hint="'+i+'">'+esc(h)+'</button>').join('')+'</div></div>'
         popup('Astra','<div id="chatCanvas"><section class="chatSource">'+project+'</section>'+
             '<section class="chatThread"><div class="chatTop"><button id="linkState" title="Check Codex connection"><i></i><span>Checking Codex…</span></button>'+
             '<div class="chatOptions"><button id="chatWeb" aria-label="Web search" aria-pressed="'+web+'">'+icon('globe')+'Web</button>'+ui.chatPicker.html()+
@@ -101,14 +117,15 @@ export function astraChat(ui){
             (id&&lastUndo?.id===id&&lastUndo.after===current.o?'<div class="chatResults">'+(lastUndo.jumps||[]).slice(0,6).map((a,i)=>'<button class="chatUndo" data-jump="'+i+'">'+icon('scan-eye')+esc(a.name)+' · '+time(a.at)+'</button>').join('')+button('chatUndo','Undo last edit','undo-2','chatUndo')+'</div>':'')+'</div>'+
             '<div class="composer"><div id="chatGrip" role="separator" tabindex="0" aria-valuemin="48" aria-controls="chatInput" aria-label="Resize message" title="Drag to resize · Double-click to reset"></div>'+
             '<div id="videoAttached" hidden>'+icon('video')+'<span></span><button id="useAsWebcam" class="soft">Use as webcam</button><button id="detachVideo" title="Detach video" aria-label="Detach video">'+icon('x')+'</button></div>'+
+            '<div id="fileTray" hidden></div><button id="insertAudio" class="soft" hidden title="Add at the playhead without sending to Codex">'+icon('plus')+'Add audio to timeline</button>'+
             '<div id="photoTray" hidden></div><div id="photoActions" hidden>'+select('chatPlacement','',[['fit','Fit photo'],['fill','Fill frame'],['overlay','Inset'] ],state.presentation||'fit')+
             '<button id="insertPhotos" title="Add to timeline without sending to Codex">'+icon('plus')+'Insert locally</button></div>'+
             '<div id="chatError" role="alert" hidden></div>'+
             '<textarea id="chatInput" maxlength="16000" rows="2" aria-label="Message Astra" placeholder="'+(blank?'Describe your video…':'Ask Astra to edit…')+'">'+esc(state.draft||'')+'</textarea>'+
-            '<div class="chatTools"><input hidden multiple id="chatFiles" type="file" accept="'+photoTypes+'"><button id="attachPhoto" title="Attach photos · Drop or paste with Ctrl+V">'+icon('image-plus')+'Photos</button><input hidden type="file" id="chatVideoFile" accept="video/*,.mkv,.mov,.mp4,.avi,.webm"><button id="attachVideo" title="Attach a video layer on this PC">'+icon('video')+'Video</button>'+
+            '<div class="chatTools"><input hidden multiple id="chatFiles" type="file"><button id="attachFiles" aria-label="Attach files" title="Attach files · Drop or paste with Ctrl+V">'+icon('paperclip')+'Attach</button>'+
             '<small id="chatCost">1 Codex request</small><button id="sendChat" class="primary" aria-label="Send message" title="Send · Enter">'+icon('arrow-up')+'</button></div></div>'+
             '<small class="chatPrivacy"></small></section>'+
-            '<div hidden id="chatDrop">'+icon('image-plus')+'Drop photos or a video here</div></div>')
+            '<div hidden id="chatDrop">'+icon('paperclip')+'Drop files here</div></div>')
         const dialog=$('dialog'),log=$('conversation'),input=$('chatInput'),tray=$('photoTray')
         dialog.className='chatDialog'
         dialog.scrollTop=0
@@ -126,7 +143,7 @@ export function astraChat(ui){
             const watch=$('chatFrames')?.checked
             if($('visionInfo'))$('visionInfo').textContent=watch?'Send shares up to 48 key frames, timecodes and source text details with Codex.':'Timeline frames and text recognition stay off.'
             $('chatWeb').setAttribute('aria-pressed',web)
-            $('chatWeb').title=web?'Web search and music imports enabled. Click to turn off.':'Enable web search and music imports'
+            $('chatWeb').title=web?'Paste an audio link or ask Astra to search the web and add a track. Click to turn off.':'Enable web search and music imports'
             dialog.querySelector('.chatPrivacy').textContent='Codex receives your message, attachments and edit context.'+(web?' Web can search and import music.':' Web search and imports are off.')
         }
         permissions()
@@ -187,7 +204,7 @@ export function astraChat(ui){
         }
         let loading=false,sending=false
         function draft(){
-            return {draft:input.value,photos,video:attachedVideo,uploaded,frames:!!$('chatFrames')?.checked,speech:!!$('chatSpeech')?.checked,
+            return {draft:input.value,photos,audio,docs,video:attachedVideo,uploaded,frames:!!$('chatFrames')?.checked,speech:!!$('chatSpeech')?.checked,
                 reset:$('startChat')?.value==='original',presentation:$('chatPlacement').value,
                 name:$('blankName')?.value,duration:clamp(+$('blankDuration')?.value||15,1,600),shape:$('blankShape')?.value}
         }
@@ -197,17 +214,17 @@ export function astraChat(ui){
         }
         function update(){
             if(!alive())return
-            $('sendChat').disabled=loading||sending||(!input.value.trim()&&!photos.length&&!attachedVideo)
-            $('attachPhoto').disabled=loading||sending||photos.length>=maxPhotos
+            $('sendChat').disabled=loading||sending||(!input.value.trim()&&!hasFiles())
+            $('attachFiles').disabled=$('insertAudio').disabled=loading||sending
             $('insertPhotos').disabled=loading||sending||!photos.length
-            const sounds=current&&!photos.length&&!attachedVideo&&!videoPath(input.value)&&$('startChat')?.value!=='original'&&soundCommand(input.value)
-            const local=sounds||(!photos.length&&localCameraRequest(input.value))||attachedVideo&&!input.value.trim()&&!photos.length||!empty&&(speechPrompt(input.value)||!photos.length&&!attachedVideo&&quickEdit(input.value))
-            const online=!photos.length&&!attachedVideo&&musicRequest(input.value).fast
+            const sounds=current&&!hasFiles()&&!videoPath(input.value)&&$('startChat')?.value!=='original'&&soundCommand(input.value)
+            const local=audioOnly()||sounds||!docs.length&&!attachedVideo&&!photos.length&&audio.length<=1&&audioCommand(input.value)||!hasExtras()&&((!photos.length&&localCameraRequest(input.value))||attachedVideo&&!input.value.trim()&&!photos.length||!empty&&(speechPrompt(input.value)||!photos.length&&!attachedVideo&&quickEdit(input.value)))
+            const online=!hasFiles()&&musicRequest(input.value).fast
             $('videoAttached').hidden=!attachedVideo
             $('videoAttached').querySelector('span').textContent=attachedVideo?.name||''
-            $('attachVideo').disabled=loading||sending
-            $('chatCost').textContent=loading?'Preparing photos…':local?'Local · 0 requests':online?(web?'Web · 0 Codex requests':'Web is off'):photos.length?photos.length+(photos.length===1?' photo':' photos')+' · 1 request':input.value.trim()?'1 Codex request':''
-            if(photos.length)input.placeholder='Use as a reference, or say where to insert…'
+            $('chatCost').textContent=loading?'Preparing files…':local?'Local · 0 requests':online?(web?'Web · 0 Codex requests':'Web is off'):photos.length?photos.length+(photos.length===1?' photo':' photos')+' · 1 request':input.value.trim()||hasFiles()?'1 Codex request':''
+            if(audio.length)input.placeholder='Use this track at 14%, or send alone to insert…'
+            else if(photos.length||docs.length)input.placeholder='How should Astra use these files?'
             else input.placeholder=blank?'Describe your video…':'Ask Astra to edit…'
             resize()
         }
@@ -253,7 +270,24 @@ export function astraChat(ui){
         }
         function renderTray(){
             tray.hidden=$('photoActions').hidden=!photos.length
-            if(blank)$('blankOnly').hidden=!!photos.length||!!attachedVideo
+            if(blank)$('blankOnly').hidden=hasFiles()
+            const rack=$('fileTray')
+            rack.replaceChildren()
+            rack.hidden=!hasExtras()
+            $('insertAudio').hidden=!audio.length
+            for(const group of [audio,docs])for(const entry of group){
+                const cell=document.createElement('div')
+                const label=group===audio?'Audio':entry.text===undefined?'File info only':entry.truncated?'Text excerpt':'Text'
+                cell.innerHTML=icon(group===audio?'music':'file')+'<span></span><small>'+label+'</small><button title="Remove file">'+icon('x')+'</button>'
+                const name=cell.querySelector('span')
+                name.title=name.textContent=entry.file?.name||entry.name
+                cell.querySelector('button').ariaLabel='Remove '+name.title
+                cell.querySelector('button').onclick=()=>{
+                    if(loading||sending)return
+                    group.splice(group.indexOf(entry),1);warning('');renderTray();input.focus()
+                }
+                rack.append(cell)
+            }
             tray.replaceChildren()
             for(const [index,photo] of photos.entries()){
                 const cell=document.createElement('div')
@@ -270,23 +304,28 @@ export function astraChat(ui){
         }
         async function attach(list){
             if(!alive()||sending||loading||!list.length)return
-            const clips=list.filter(f=>f.type.startsWith('video/')||/\.(mp4|m4v|mkv|mov|avi|webm|wmv)$/i.test(f.name))
-            if(clips.length>1){warning('Attach one video per message.');return}
-            if(clips.length){
-                if(clips[0].size>2147483648){warning('Choose a video up to 2 GB.');return}
-                attachedVideo=clips[0];uploaded=null
-                list=list.filter(f=>f!==attachedVideo)
-                warning('');renderTray()
-                if(!list.length){input.focus();return}
+            const clips=[],songs=[],pictures=[],other=[]
+            for(const f of list){
+                if(isAudio(f))songs.push(f)
+                else if(f.type.startsWith('video/')||/\.(mp4|m4v|mkv|mov|avi|webm|wmv)$/i.test(f.name))clips.push(f)
+                else if(isPhoto(f))pictures.push(f)
+                else other.push(f)
             }
-            if(list.length+photos.length>maxPhotos){warning('Choose up to 6 photos per message.');resize();return}
+            if(clips.length+Number(!!attachedVideo)>1)return warning('Attach one video per message.')
+            if([...songs,...clips].some(f=>!f.size||f.size>2147483648))return warning('Choose audio or video up to 2 GB per file.')
+            if(pictures.length+photos.length>maxPhotos||songs.length+audio.length>6||other.length+docs.length>6)
+                return warning('Choose up to 6 photos, 6 tracks and 6 other files per message.')
             loading=true;warning('');update()
             try{
                 const added=[]
-                for(const file of list){
+                for(const file of pictures){
                     if(!alive())return
                     added.push(await imageDataURL(file,1920,640000))
                 }
+                const references=await Promise.all(other.map(reference))
+                if(clips.length){attachedVideo=clips[0];uploaded=null}
+                docs.push(...references)
+                audio.push(...songs.map(file=>({file})))
                 photos.push(...added)
             }catch(e){if(alive())warning(e.message)}
             finally{
@@ -294,11 +333,9 @@ export function astraChat(ui){
                 if(alive()){renderTray();input.focus({preventScroll:true})}
             }
         }
-        on('attachVideo',()=>$('chatVideoFile').click())
         on('detachVideo',()=>{attachedVideo=null;uploaded=null;warning('');renderTray()})
         on('useAsWebcam',()=>{input.value='Make a circular webcam with a white outline';update();send()})
-        $('chatVideoFile').onchange=e=>{const list=[...e.target.files];e.target.value='';attach(list)}
-        on('attachPhoto',()=>$('chatFiles').click())
+        on('attachFiles',()=>$('chatFiles').click())
         $('chatFiles').onchange=e=>{const list=[...e.target.files];e.target.value='';attach(list)}
         dialog.addEventListener('paste',e=>{
             const list=[...e.clipboardData.files]
@@ -325,12 +362,47 @@ export function astraChat(ui){
             const state=draft()
             try{await create(state)}catch(err){open(true,[],{...state,error:err.message})}
         })
+        async function uploadAudio(c){
+            const id=c.m.id
+            for(const entry of audio){
+                if(entry.project===id&&entry.ref)continue
+                entry.ref=await task('audio-upload?id='+encodeURIComponent(id)+'&name='+encodeURIComponent(entry.file.name),{},'Reading audio',entry.file)
+                entry.project=id
+                if(context()?.o!==c.o)throw Error('This edit changed. Review it and retry.')
+            }
+            return audio.map(entry=>entry.ref)
+        }
+        async function insertAudio(){
+            if(loading||sending||!audio.length)return
+            const state=draft()
+            sending=true;update()
+            let c=current
+            try{
+                if(blank)c=await create(state)
+                const clips=audioItems(c.o).slice()
+                if(clips.length+audio.length>64)throw Error('Up to 64 audio clips per project.')
+                let at=c.position||0
+                for(const item of await uploadAudio(c)){
+                    clips.push(newAudio(item,at,c.m.sound?35:80))
+                    at+=item.duration
+                }
+                const next=withAudio(c.o,clips)
+                await ui.snapshot()
+                ui.change(next)
+                lastUndo={id:c.m.id,after:next}
+                history.push({role:'user',text:audio.map(a=>a.file.name).join(', ')},{role:'assistant',text:'Audio added at the playhead.\nLocal · 0 requests'})
+                try{localStorage.setItem(historyKey(c.m.id),JSON.stringify(history.slice(-36)))}catch{}
+                open(false,[],{...state,audio:[]})
+            }catch(e){open(!c,[],{...state,error:e.message})}
+        }
+        on('insertAudio',insertAudio)
         async function send(local=false){
             if(!alive()||sending||loading)return
+            if(!local&&audioOnly())return insertAudio()
             const state=draft()
-            const raw=state.draft.trim()||(attachedVideo?'Make a circular webcam with a white outline':photos.length?'Review the attached photos and suggest how to use them. Leave the edit unchanged.':'')
+            const raw=state.draft.trim()||(hasExtras()?'Review the attached files and suggest how to use them. Leave the edit unchanged.':attachedVideo?'Make a circular webcam with a white outline':photos.length?'Review the attached photos and suggest how to use them. Leave the edit unchanged.':'')
             const explicitPath=videoPath(raw)
-            if(!local&&!empty&&speechPrompt(raw)){
+            if(!local&&!hasExtras()&&!empty&&speechPrompt(raw)){
                 if(photos.length||attachedVideo)return warning('Detach the attachments to run Speech edit on the current recording.')
                 pause();abort.abort();ui.speechEdit(parseSpeech(raw));return
             }
@@ -338,9 +410,10 @@ export function astraChat(ui){
             const music=musicRequest(message)
             if(!local&&music.intent&&!web)return warning('Turn on Web to import music from the internet.')
             if(!local&&music.multiple)return warning('Add one direct audio link per message.')
-            const camera=!photos.length&&localCameraRequest(message)
-            const sounds=current&&!local&&!state.reset&&!photos.length&&!attachedVideo&&!explicitPath&&soundCommand(message)
-            const preset=!empty&&!photos.length&&!attachedVideo&&!explicitPath&&!local&&quickEdit(message)
+            const camera=!hasExtras()&&!photos.length&&localCameraRequest(message)
+            const sounds=current&&!local&&!state.reset&&!hasFiles()&&!explicitPath&&soundCommand(message)
+            const audioTask=!local&&!photos.length&&!docs.length&&!attachedVideo&&!explicitPath&&audio.length<=1&&audioCommand(message)
+            const preset=!audioTask&&!empty&&!hasFiles()&&!explicitPath&&!local&&quickEdit(message)
             if(!message||local&&!photos.length)return
             sending=true;update()
             let c=current
@@ -365,8 +438,10 @@ export function astraChat(ui){
                     try{localStorage.setItem(historyKey(c.m.id),JSON.stringify(history.slice(-36)))}catch{}
                     open(false);return
                 }
-                if(!local&&!camera&&!music.fast&&!sounds&&state.speech&&!wordsFor(c.m,c.o).length)await ui.analyze({speech:true})
-                const request={id:c.m.id,edit:c.o,position:context().position}
+                if(!local&&!audioTask&&!camera&&!music.fast&&!sounds&&state.speech&&!wordsFor(c.m,c.o).length)await ui.analyze({speech:true})
+                const request={id:c.m.id,edit:c.o,position:context().position,lang:ui.prefs.language||'auto',localAudio:!!audioTask}
+                if(!local&&audio.length)request.audioAttachments=await uploadAudio(c)
+                if(!local&&docs.length)request.files=docs
                 if(!local&&(attachedVideo||explicitPath)){
                     const file=attachedVideo||explicitPath
                     if(uploaded?.file!==file||uploaded.project!==c.m.id)uploaded={file,project:c.m.id,ref:await ui.attachOverlay(c.m.id,file)}
@@ -386,14 +461,15 @@ export function astraChat(ui){
                 }
                 if(local){
                     ui.notify(photos.length===1?'Photo added to the timeline':'Photos added to the timeline')
-                    if(state.draft.trim()||attachedVideo)open(false,[],{draft:state.draft,video:attachedVideo})
+                    if(state.draft.trim()||attachedVideo||hasExtras())open(false,[],{...state,photos:[]})
                     return
                 }
                 const note=reply.skipped?.length?'\nSkipped · '+reply.skipped.join(', '):''
                 const result=reply.edit?'\nApplied · '+reply.changes.length+(reply.changes.length===1?' change':' changes'):''
                 const sent=photos.length?message+'\n['+photos.length+(photos.length===1?' photo':' photos')+']':message
                 const seen=reply.vision?.frames?'\nViewed · '+reply.vision.frames+' frames'+(reply.vision.targets?' · '+reply.vision.targets+' text regions':''):''
-                history.push({role:'user',text:reply.messageForHistory||sent},{role:'assistant',text:(reply.reply||'Done.')+result+seen+(reply.searched?'\nSearched the web':'')+(reply.local?'\nLocal · 0 requests':'')+note})
+                const attached=[...audio.map(a=>a.file.name),...docs.map(d=>d.name),attachedVideo?.name].filter(Boolean)
+                history.push({role:'user',text:(reply.messageForHistory||sent)+(attached.length?'\n['+attached.join(', ')+']':'')},{role:'assistant',text:(reply.reply||'Done.')+result+seen+(reply.searched?'\nSearched the web':'')+(reply.local?'\nLocal · 0 requests':'')+note})
                 try{localStorage.setItem(historyKey(c.m.id),JSON.stringify(history.slice(-36)))}catch{ui.notify('Chat history could not be saved.')}
                 open(false)
             }catch(e){open(!c,[],{...state,uploaded,error:e.message})}

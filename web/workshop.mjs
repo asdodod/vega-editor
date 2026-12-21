@@ -239,9 +239,18 @@ export function workshop(ui){
             (pop?'':slide('captionWords','Words per cue',1,14,o.captionWords||(tall?3:7)))+button('autoPosition','Auto position','move-vertical')+'</div></details>'+
             '<input id="findWords" type="search" placeholder="Search '+list.length+' lines" value="'+esc(phraseSearch)+'" aria-label="Find words in transcript"><div class="workItems" id="wordsPanel"></div><div class="line" id="wordPages"></div>':
             '<div class="workEmpty">'+icon('captions')+'<h3>No transcript yet</h3><p>'+(m.sound?'Vega can recognize speech on this PC.':'The recording has no audio.')+' Import a UTF-8 SRT or VTT file timed to the original recording.</p></div>')
+        if(o.audioClips?.length){
+            const tracks=o.audioClips.map((c,i)=>[String(i),esc(c.name)])
+            const lastVoice=o.audioClips.findLastIndex(c=>!c.webBed&&!c.loop&&!c.muted)
+            body().insertAdjacentHTML('afterbegin','<div class="col">'+select('captionTrack','Audio track',tracks,String(Math.max(0,lastVoice)))+
+                button('autoVoice','Auto captions · Pop-up','captions','primary')+'</div>')
+            on('autoVoice',async()=>{
+                if(await ui.audioEdit(+$('captionTrack').value)){page=0;phraseSearch='';open('text')}
+            })
+        }
         if(!has){
             body().querySelector('.workEmpty').insertAdjacentHTML('beforebegin','<button id="generatePop" class="popPreset"><span>Aa</span><b>Pop-up</b><small>'+(m.sound?'Transcribe one word at a time':'Import timed words from SRT or VTT')+'</small>'+icon('chevron-right')+'</button>')
-            on('generatePop',()=>{requestPop=true;$(m.sound?'speechEdit':'subImport').click()})
+            on('generatePop',()=>{if($('autoVoice'))return $('autoVoice').click();requestPop=true;$(m.sound?'speechEdit':'subImport').click()})
         }
         $('speechEdit').disabled=!m.sound&&!o.importedWords
         on('speechEdit',async()=>{
@@ -251,7 +260,7 @@ export function workshop(ui){
                     await ui.analyze({speech:true,faces:false,force:true})
                 }
                 const next=requestPop?captionPreset(o,'popup'):{...o,captions:true}
-                delete next.importedWords;delete next.corrections
+                delete next.importedWords;delete next.corrections;delete next.voiceSource
                 change(next,true);open('text')
                 if(!m.words?.length)info('No speech detected. Try a subtitle file or set the language in Settings.')
             }catch(e){ui.fail(e)}
@@ -264,6 +273,7 @@ export function workshop(ui){
                 if(file.size>4e6)throw Error('Choose a subtitle file under 4 MB.')
                 const importedWords=parseSubs(await file.text(),m.duration)
                 const next={...(requestPop?captionPreset(o,'popup'):o),importedWords,captions:true,corrections:{}}
+                delete next.voiceSource
                 requestPop=false
                 page=0;phraseSearch=''
                 commit(next);info('Loaded '+importedWords.length+' words from '+file.name+'. Timing follows your cuts.')
@@ -344,7 +354,7 @@ export function workshop(ui){
         const {m,o}=ctx(),list=o.sources||[]
         focus=clamp(focus,0,Math.max(0,list.length-1))
         const item=list[focus]
-        body().innerHTML='<div class="row">'+button('pickSource','Add images','image-plus','primary')+button('fromStock','Openverse','globe')+'</div>'+
+        body().innerHTML='<div class="row">'+button('pickSource','Add images','image-plus','primary')+'</div>'+
             '<input hidden id="sourceFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>'+
             (list.length?'<div class="imageRack">'+list.map((s,i)=>'<button title="'+esc(s.label)+'" data-image="'+i+'" class="'+(i===focus?'chosen':'')+'"><img src="'+sourceURL(m,o,s.id)+'"></button>').join('')+'</div>'+
             field('sourceLabel','On-screen credit',item.label)+
@@ -354,7 +364,6 @@ export function workshop(ui){
             '<div class="workEmpty">'+icon('image')+'<h3>Add your own material</h3><p>Upload a screenshot, document excerpt or photo. Highlight the relevant line and give credit to the source.</p></div>')+
             '<small>Vega keeps images in this project. Journal can send descriptions to Codex only when you enable source notes in Auto edit.</small>'
         on('pickSource',()=>$('sourceFile').click())
-        on('fromStock',()=>ui.stock.open('photos'))
         $('sourceFile').onchange=async e=>{
             const files=[...e.target.files]
             if(!files.length)return

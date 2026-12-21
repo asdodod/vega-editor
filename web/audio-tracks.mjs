@@ -89,6 +89,16 @@ export function audioTracks(ui){
             const height=clamp(Math.sqrt(level/peak*f)*20,1,21)
             g.fillRect(x,22-height,1.25,height)
         }
+        if(c.beatTimes?.length&&c.duration>=.1){
+            g.fillStyle='#ffd681'
+            for(let start=-c.offset;start<c.length;start+=c.duration){
+                for(const beat of c.beatTimes){
+                    const t=start+beat
+                    if(t>=0&&t<c.length)g.fillRect(t/c.length*w,0,1.5,6)
+                }
+                if(!c.loop)break
+            }
+        }
     }
     function timeline(w,d){
         const {o}=context(),selection=sel()
@@ -96,7 +106,7 @@ export function audioTracks(ui){
         const effects=(o.sounds||[]).flatMap((cue,index)=>{
             const a=findAsset(cue.id)
             if(!a||!o.cuts.some(([l,r])=>cue.start>=l&&cue.start<r))return []
-            return [{index,kind:'sound',c:{...cue,name:a.name,duration:a.duration,offset:0,at:clockAt(o.cuts,cue.start),length:Math.min(a.duration,lengthOf(o.cuts)-clockAt(o.cuts,cue.start))}}]
+            return [{index,kind:'sound',c:{...cue,name:a.name,duration:a.duration,offset:cue.offset||0,at:clockAt(o.cuts,cue.start),length:Math.min(cue.length??a.duration,lengthOf(o.cuts)-clockAt(o.cuts,cue.start))}}]
         })
         const rows=[...pack(itemsByTime),...pack(effects)]
         const names=rows.map(r=>r.pieces[0].kind)
@@ -113,7 +123,7 @@ export function audioTracks(ui){
             const active=selection?.index===index&&selection.kind===kind,edge=kind==='music'
             const label=esc(c.name)+' · '+time(c.length)
             return '<button type="button" data-audio="'+index+'" data-kind="'+kind+'" class="audioPiece '+(active?'chosen ':'')+(c.muted?'silenced':'')+'" style="left:'+c.at/d*100+'%;width:'+Math.max(.001,c.length/d*100)+'%" title="'+label+'" aria-pressed="'+active+'" aria-label="'+label+'">'+
-                (edge?'<span data-edge="start"></span>':'')+'<strong>'+icon(c.muted?'volume-x':edge?'music-2':'audio-waveform')+'<em>'+esc(c.name)+'</em><small>'+time(c.length)+'</small></strong><canvas></canvas>'+(edge?'<span data-edge="end"></span>':'')+'</button>'
+                '<span data-edge="start" title="Trim start"></span><strong>'+icon(c.muted?'volume-x':edge?'music-2':'audio-waveform')+'<em>'+esc(c.name)+'</em><small>'+time(c.length)+'</small></strong><canvas></canvas><span data-edge="end" title="Trim end"></span></button>'
         }).join('')+'</div>').join('')
         const canvases=host.querySelectorAll('canvas')
         let j=0
@@ -135,8 +145,9 @@ export function audioTracks(ui){
         select(i,kind)
         const o=current(),d=editDuration(o),factor=d/host.getBoundingClientRect().width
         if(kind==='sound'){
-            const c=o.sounds[i]
-            drag={kind,i,factor,x:e.clientX,at:clockAt(o.cuts,c.start),d}
+            const cue=o.sounds[i],at=clockAt(o.cuts,cue.start),duration=findAsset(cue.id).duration
+            const c={...cue,at,duration,offset:cue.offset||0,length:Math.min(cue.length??duration,lengthOf(o.cuts)-at)}
+            drag={kind,i,factor,x:e.clientX,at,c,d,edge}
         }else{
             const c=items()[i]
             drag={kind,i,edge,factor,x:e.clientX,at:c.at,c,d}
@@ -154,11 +165,11 @@ export function audioTracks(ui){
         const target=(!e.shiftKey&&ui.snapping()?points.find(p=>Math.abs(p-proposed)<factor*7):undefined)??proposed
         const el=host.querySelector('.chosen')
         if(!el)return
-        if(drag.kind==='sound'){
+        if(drag.kind==='sound'&&!edge){
             drag.next=clamp(target,0,video-.01)
             el.style.left=drag.next/d*100+'%'
         }else{
-            const next=drag.next=trimAudio(c,edge,target)
+            const next=drag.next=trimAudio(c,edge,drag.kind==='sound'?Math.min(video,target):target)
             el.style.left=next.at/d*100+'%';el.style.width=next.length/d*100+'%'
             el.querySelector('small').textContent=time(next.length)
             if(edge)drawWave(el.querySelector('canvas'),next,1/factor)
@@ -169,7 +180,10 @@ export function audioTracks(ui){
         const drop=drag;drag=null
         if(!drop?.moved||drop.next==null||!sel())return
         const o=current()
-        if(drop.kind==='sound')commit({...o,sounds:o.sounds.map((v,i)=>i===drop.i?{...v,start:ui.locate(o.cuts,drop.next)}:v)},drop.i,'sound')
+        if(drop.kind==='sound'){
+            const change=drop.edge?{start:ui.locate(o.cuts,drop.next.at),offset:drop.next.offset,length:drop.next.length}:{start:ui.locate(o.cuts,drop.next)}
+            commit({...o,sounds:o.sounds.map((v,i)=>i===drop.i?{...v,...change}:v)},drop.i,'sound')
+        }
         else update(drop.i,drop.next)
     }
     function panel(el){
@@ -183,7 +197,8 @@ export function audioTracks(ui){
             const over=c.at+c.length-video>.02
             details='<div class="clipAudioEdit col"><div class="line"><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3>'+
                 button('silenceTrack','',c.muted?'volume-x':'volume-2','round')+button('noMusic','','trash-2','round')+'</div>'+
-                '<small>Starts at '+time(c.at)+' · Length '+time(c.length)+'</small>'+
+                '<small>Starts at '+time(c.at)+' · Length '+time(c.length)+(c.bpm?' · '+c.bpm+' BPM':'')+'</small>'+
+                '<div class="audioChooser">'+button('clipCaptions','Auto captions','captions')+button('clipBeat','Beat sync','audio-lines')+'</div>'+
                 slider('volume','Volume',200,1,'%')+'<div class="audioChooser">'+slider('fadeIn','Fade in',Math.min(10,c.length).toFixed(2),.1,' s')+slider('fadeOut','Fade out',Math.min(10,c.length).toFixed(2),.1,' s')+'</div>'+
                 (m.sound?toggle('clipDuck','Lower under speech',!!c.duck):'')+
                 (over?'<small class="trackTail">Music plays over black for '+time(c.at+c.length-video)+' after the video.</small>':'')+
@@ -197,6 +212,8 @@ export function audioTracks(ui){
         on('newMusic',()=>stock.open('music'))
         for(const row of el.querySelectorAll('[data-jumptrack]'))row.onclick=()=>{const i=+row.dataset.jumptrack;select(i,'music',true);seek(all[i].at)}
         if(!details)return
+        on('clipCaptions',()=>ui.audioEdit(idx))
+        on('clipBeat',()=>ui.audioEdit(idx,true))
         const set=fields=>update(idx,{...c,...fields})
         on('trackStart',()=>set({at:0}))
         on('trackFull',()=>set({offset:0,length:c.duration,loop:false}))

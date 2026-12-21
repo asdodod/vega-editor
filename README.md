@@ -42,7 +42,7 @@ Local editing is the default for a new installation. To work manually, disable *
 
 In Projects, open the … menu to rename, duplicate, archive or delete. Delete project asks for confirmation and moves the project folder to the Windows Recycle Bin. Its original import and separate exports stay in place. A Vega recording may exist only in the project. Archive it to hide it without deleting anything.
 
-Open Assets for animated backgrounds, motion graphics, effects, music and online CC0 image search. See [AUDIO.md](AUDIO.md) for credits.
+Open Assets for animated backgrounds, motion graphics, effects and music. Import your own images with Photos. See [AUDIO.md](AUDIO.md) for credits.
 
 ## Start from scratch
 
@@ -50,10 +50,15 @@ Choose **From scratch** in Projects. Set the duration and canvas shape, then des
 
 ## Ask Astra about a video
 
+Select an audio clip and use **Auto captions** for local word-by-word subtitles. You can also attach a voice line in chat and say “Add this voice line and pop out captions like in Shorts.” The words follow the voice clip as you move it. Turn on **Share transcript** to include speech text from attachments in a model request.
+
+Use **Beat sync** on a music clip to measure the pulse and place splits and punch-ins without shortening the video. Gold ticks mark beats. Vega analyzes up to the first 15 minutes of a track on your PC. Astra can use the measured tempo, energy, frequency balance and beat times. Raw audio stays local. Drag either edge of a teal sound effect to trim it.
+
 Open **Astra** and pause the preview on the object you mean. Try “Highlight the text I typed and zoom in on it, then zoom in on the AI answer.” After an edit, **Typing**, **Answer** and **Zoom** jump to the places that changed. **Undo last edit** restores the previous version.
 
 - **See video** starts on in chat. When you send a model request, Vega selects up to 48 frames across the edit, a larger view at the playhead and, when available, close-ups of detected text. Codex receives these images, timestamps and text regions. Text details can include source pixels outside the current zoom. Turn this off before sending if the recording contains private information. **Share transcript** is separate and starts off. The source video and audio files stay on your PC.
-- **Web** enables web search and music imports. Paste a direct public HTTPS audio link or ask “Add some music from the internet.” The simple import runs without a Codex request. For a combined edit, ask for a style such as ambient, piano or synthwave. Vega looks for CC0 tracks and reports the source. Direct links must point to a downloadable audio file up to 48 MB and 15 minutes. Streaming pages are unsupported. Check permission to use music you supply.
+- **Attach** opens one file picker for all formats. Drag files or paste them into the chat. Choose up to six audio files, six photos, one overlay video and six other files at once. Send audio alone or click **Add audio to timeline** for local insertion at the playhead. Add a message to ask Astra to place or replace a track. Codex receives its filename, duration and waveform levels. Readable text files share up to 24,000 characters each. For **File info only** entries, only the name, type and size are shared.
+- **Web** enables web search and music imports. Astra understands follow-ups like “from the internet” after you ask for music. It can use public HTTPS track pages, direct downloads and alternative sources if a download fails. Paste a direct audio file link for a local import, or ask “Add some music from the internet” for a quick CC0 lookup without a Codex request. The limit is 48 MB and 15 minutes. Login-only files and streaming players are unsupported. Check usage terms for tracks from external sites.
 - Open the gauge beside **Web** to choose a reasoning level for chat. The list reflects the selected Astra model and your account. The choice is saved separately from **Auto edit** and **Review video**. Check the request count beside **Send**.
 
 For short recordings Vega measures changes locally at up to 60 fps. Longer recordings use the motion analysis from import. Selected frames can miss a brief event. Pause on it and give a timestamp for better results. Text detection uses the Windows OCR languages installed on this PC. Run `pwsh -File tools/build-vision.ps1` to rebuild the helper from the local package cache.
@@ -62,7 +67,7 @@ For short recordings Vega measures changes locally at up to 60 fps. Longer recor
 
 - In Projects choose **Import video or photos**, drop images or paste a screenshot with Ctrl+V. Photos alone create a local project with three seconds per photo. The first picture determines landscape, square or portrait framing. For a different duration or shape, use **From scratch**, attach your photos and click **Insert locally**.
 - In a video, choose **Photos** above the timeline, paste at the playhead, or drop photos at a specific time. Drag a clip or its ends to move or trim it. Select **Fit photo**, **Fill frame** or **Inset** in Media. Drag a photo in the viewer to move it or use any of its four corners to resize it proportionally. Vega saves on release. Ctrl+Z undoes an edit.
-- In Astra choose **Photos**, drop images or paste. Click a thumbnail to view or reorder it. Refer to photos by number, for example “Put photo 2 in the top right for the first three seconds.” **Insert locally** places images without sending a message. **Send** uses one Codex request and shares the current photos, recent conversation and edit settings along with any enabled video or transcript context. Sending just photos asks for feedback. Clear chat removes the local conversation. Placed photos remain in the project.
+- In Astra choose **Attach**, drop images or paste. Click a thumbnail to view or reorder it. Refer to photos by number, for example “Put photo 2 in the top right for the first three seconds.” **Insert locally** places images without sending a message. **Send** uses one Codex request and shares the current photos, recent conversation and edit settings along with any enabled video or transcript context. Sending just photos asks for feedback. Clear chat removes the local conversation. Placed photos remain in the project.
 
 You can choose up to six photos at a time, up to 32 MB each, in JPEG, PNG, WebP, AVIF or BMP format. A project holds 30 source images. Vega resizes and re-encodes images for editing. Transparent images use PNG. Original files stay in place.
 

@@ -67,7 +67,7 @@ await testPage('photos',48688,async({page:p,click,fixture,ready,dir,hidden,close
         assert.ok(picker.isMultiple())
         await picker.setFiles(files)
     }
-    await choose('#attachPhoto',png[0]);await p.waitForSelector('#photoTray img')
+    await choose('#attachFiles',png[0]);await p.waitForSelector('#photoTray img')
     const photoEvent=async(type)=>p.evaluate(({type,data})=>{
         const dt=new DataTransfer(),bytes=Uint8Array.from(atob(data.split(',')[1]),c=>c.charCodeAt(0))
         dt.items.add(new File([bytes],'ref.jpg',{type:'image/jpeg'}))
@@ -88,7 +88,8 @@ await testPage('photos',48688,async({page:p,click,fixture,ready,dir,hidden,close
     await click('#photoTray div:first-child .photoRemove')
     assert.equal(await p.locator('#photoTray img').count(),2)
     await p.setInputFiles('#chatFiles',{name:'bad.xyz',mimeType:'application/x-test',buffer:Buffer.from('bad')})
-    await p.waitForSelector('#chatError:visible')
+    await p.waitForSelector('#fileTray button')
+    await click('#fileTray button')
     await p.setInputFiles('#chatFiles',png[0]);await p.waitForSelector('#photoTray div:nth-child(3)')
     await p.fill('#chatInput','Use image 2 at the end.')
     await snap('chat-attachments')

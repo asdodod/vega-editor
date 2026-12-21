@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {photoBytes} from './project-files.mjs'
-import {captionPreset} from './web/transcript.mjs'
+import {captionPreset,audioCommand,wantsBeat,wantsCaptions,popStyle,syncVoice} from './web/transcript.mjs'
+import {localAudioEdit,autoWords,musicTrack,voiceTrack,rhythmFor,beatEdit} from './audio-director.mjs'
 import {validate} from './media.mjs'
 import {catalogue,findAsset} from './web/assets.mjs'
 import {clamp,lengthOf,locate,clockAt,defaults,reviewFrames} from './web/engine.mjs'
@@ -17,6 +18,7 @@ import {focusPlan,putZoom,applyRegion} from './focus.mjs'
 import {blurEnabled,withMotionBlur,cleanScreen} from './web/motion.mjs'
 import {musicStyles,musicRequest,privateLinks} from './web/music-request.mjs'
 import {addBed,importTrack} from './web-audio.mjs'
+import {analyze} from './analysis.mjs'
 import {effectInventory,soundCommand,applySoundCommand,protectAudio} from './web/sound-edits.mjs'
 
 const tidy=(s,n=1200)=>typeof s==='string'?s.trim().slice(0,n):''
@@ -46,7 +48,7 @@ function placePhoto(o,ref,ranges,presentation,x,y){
     rest.push({kind:'source',asset:ref.id,text:'',start,end,x,y,presentation})
     o.scenes=rest.sort((a,b)=>a.start-b.start)
 }
-export function execute(m,current,reply,reset=false,photos=[],videos=[],regions=[]){
+export function execute(m,current,reply,reset=false,photos=[],videos=[],regions=[],audio=[]){
     let o=reset?{...defaults(m),bg:m.blank?4:0}:structuredClone(current)
     if(videos.length)o.videos=[...(o.videos||[]),...videos]
     const d=lengthOf(o.cuts),cuts=[],keep=[],changes=[],skipped=[],created=[]
@@ -158,6 +160,18 @@ export function execute(m,current,reply,reset=false,photos=[],videos=[],regions=
             case 'fit':o.fit=word==='cover'?'cover':'contain';break
             case 'volume':o.volume=number(100,0,200);break
             case 'music':
+                if(/^(?:attachment|replace):\d+$/.test(word)){
+                    const track=audio[Number(word.split(':')[1])-1]
+                    if(!track||b-a<.01){skipped.push('audio attachment');continue}
+                    if(word.startsWith('replace:')){
+                        o=addBed(o,track,value)
+                    }else{
+                        const clip=newAudio(track,a,value>0?number(35,1,100):m.sound?35:80)
+                        clip.length=Math.min(track.duration,b-a)
+                        o=withAudio(o,[...audioItems(o),clip])
+                    }
+                    break
+                }
                 if(!word||word==='off'){delete o.music;o.audioClips=[];break}
                 if(word==='current'){
                     const clips=audioItems(o)
@@ -287,8 +301,30 @@ function savePhotos(dir,photos,result){
     }
     return result
 }
+function attachedTracks(dir,refs=[]){
+    if(!Array.isArray(refs)||refs.length>6)throw Error('Attach up to six audio files.')
+    return refs.map(ref=>{
+        if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(ref?.id))throw Error('Invalid track.')
+        const size=fs.statSync(path.join(dir,'music-'+ref.id+'.wav'),{throwIfNoEntry:false})?.size
+        const duration=(size-44)/192000
+        if(!(duration>=.01&&duration<=14400))throw Error('Attach the audio file again.')
+        const peaks=Array.isArray(ref.peaks)?ref.peaks.slice(0,4096).map(v=>numeric(v,0,0,255)):[]
+        return {id:ref.id,name:tidy(ref.name,100)||'Track',duration,peaks}
+    })
+}
+function trackSummary({name,duration,peaks},i){
+    const step=Math.max(1,Math.ceil(peaks.length/120)),levels=[]
+    for(let j=0;j<peaks.length;j+=step)levels.push(Math.max(...peaks.slice(j,j+step)))
+    return {slot:i+1,name,duration:round(duration),levels,secondsPerLevel:round(duration*step/Math.max(1,peaks.length))}
+}
 export async function chat(dir,m,current,data,job,call=invoke,download=importTrack){
     const photos=await attachments(data.photos)
+    const audio=attachedTracks(dir,data.audioAttachments)
+    const files=(Array.isArray(data.files)?data.files:[]).slice(0,6).map(f=>({
+        name:tidy(f.name,140),type:tidy(f.type,80),size:numeric(f.size,0,0,Number.MAX_SAFE_INTEGER),
+        text:typeof f.text==='string'?f.text.slice(0,24000):undefined,truncated:!!f.truncated
+    }))
+    const extra=!!(audio.length||files.length)
     if(data.localPhotos===true){
         if(!photos.length)throw Error('Choose a photo first.')
         job.title='Adding photos'
@@ -306,7 +342,7 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
     const web=data.web!==false,online=musicRequest(raw)
     const request=online.clean
     if(!request)throw Error('Write a message first.')
-    const localSound=!photos.length&&!data.overlay&&!data.reset&&soundCommand(request)
+    const localSound=!extra&&!photos.length&&!data.overlay&&!data.reset&&soundCommand(request)
     if(localSound){
         const result=applySoundCommand(current,localSound,request)
         if(result.edit)validate(m,result.edit)
@@ -317,6 +353,9 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
     const reset=data.reset===true
     const o=reset?{...defaults(m),bg:m.blank?4:0}:current
     const d=lengthOf(o.cuts)
+    const localAction=!photos.length&&!data.overlay&&!files.length&&audio.length<=1&&audioCommand(request)
+    if(localAction)return localAudioEdit(dir,m,o,data,audio,localAction,job)
+    if(data.localAudio)throw Error('Unknown audio command.')
     const videos=[]
     if(data.overlay){
         const ref=data.overlay
@@ -325,7 +364,7 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
     }
     const videoList=[...o.videos||[],...videos]
     const direct=localCameraRequest(request)
-    if(direct&&!photos.length){
+    if(direct&&!photos.length&&!extra){
         if(!videos.length&&!videoList.length&&m.blank)throw Error('Attach a video first.')
         const video=videoList.at(-1)
         const recipe=webcamRecipe(videoList.length,direct)
@@ -334,10 +373,10 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
         return execute(m,current,plan,reset,[],videos)
     }
     const history=(Array.isArray(data.history)?data.history:[]).slice(-10).map(e=>({role:e.role==='user'?'user':'assistant',text:privateLinks(stripVideoPaths(tidy(e.text,1400)))}))
-    const directMusic=online.fast&&!photos.length&&!videos.length
+    const directMusic=online.fast&&!photos.length&&!videos.length&&!extra
     const timeline=t=>round(clockAt(o.cuts,t))
     const evidence={request,history,blankCanvas:!!m.blank,fromOriginal:reset,playhead:numeric(data.position,0,0,d),duration:round(d),
-        web:{enabled:web,styles:web?musicStyles:[],musicRequested:online.intent,attachedAudioLink:!!online.url},
+        web:{enabled:web,styles:web?musicStyles:[],attachedAudioLink:!!online.url},
         format:o.ratio,dimensions:[m.w,m.h],fit:o.fit,clips:o.cuts.map(([l,r])=>[timeline(l),timeline(r)]),
         motion:{blur:blurEnabled(o),screenStyle:o.screenStyle||'custom'},
         videos:videoList.map(({w,h,duration},i)=>({slot:i+1,w,h,duration,attachedNow:i>=(o.videos?.length||0)})),
@@ -352,6 +391,25 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
         title:o.title,wallpaper:o.wallpaper,volume:o.volume,music:o.music,captions:!!o.captions,hasWords:!!(o.importedWords||m.words)?.length,
         highlights:m.marks.map(timeline).slice(0,100),quiet:quietSpans(m,o),assets:catalogue.filter(v=>v.type!=='motion').map(v=>[v.id,v.type,v.name]),
         transcript:data.speech===true?transcriptFor(m,o,true):undefined}
+    if(audio.length)evidence.attachedAudio=audio.map(trackSummary)
+    if(files.length)evidence.attachedFiles=files
+    const beatRequest=!directMusic&&wantsBeat(request)
+    if(beatRequest||audio.length||!directMusic&&/music|song|soundtrack|музык|песн|мелоди|трек/iu.test(request)){
+        const chosen=audio.length?newAudio(audio[0]):musicTrack(o)
+        if(chosen||m.sound){
+            try{
+                const map=await rhythmFor(dir,m,o,chosen,job)
+                if(map)evidence.rhythm={bpm:map.bpm,analyzed:map.analyzed,energy:map.energy,bandPercent:map.bandPercent,beats:map.hits.slice(0,400),
+                    source:audio.length?'attachment:1':chosen?'track '+(audioItems(o).indexOf(chosen)+1):'recording'}
+            }catch(e){if(job.cancelled||beatRequest)throw e}
+        }
+    }
+    if(data.speech===true&&audio.length){
+        for(const [i,track] of audio.entries()){
+            const {words}=await analyze(dir,m,{audioId:track.id,speech:true,lang:data.lang||'auto'},job)
+            evidence.attachedAudio[i].words=words?.slice(0,1500)
+        }
+    }
     if(photos.length)evidence.attachedPhotos=photos.map((photo,i)=>({number:i+1,file:'photo-'+(i+1)+(photo.png?'.png':'.jpg')}))
     let pages=[]
     if(!directMusic&&data.frames===true&&data.vision==='timeline'){
@@ -378,28 +436,56 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
     const result=directMusic?{operations:[],reply:''}:await call('chat',evidence,{model:'gpt-6.3-astra',effort:data.effort||'default',job,images,web})
     if(job.cancelled)throw Error('Request cancelled.')
     const plan=protectAudio(focusPlan(result,request,evidence.video,evidence.playhead),request,o)
-    const wanted=plan.operations.find(op=>op.action==='web_music')
-    // Download only on the current user's instruction. Neither prior chat,
-    // external content nor generated operation text can nominate a URL.
-    plan.operations=plan.operations.filter(op=>op.action!=='web_music'&&(!online.intent||op.action!=='music'))
-    const applied=execute(m,current,plan,reset,photos,videos,evidence.video?.regions)
+    const autoCaption=plan.operations.find(c=>c.action==='caption'&&c.value>0)
+    const beatSync=plan.operations.some(c=>c.action==='beat_sync')
+    const voiceCaption=audio.length===1&&wantsCaptions(request)&&/voice|speech|narrat|озвуч|голос/iu.test(request)&&
+        !/\b(?:without|no|remove|don't|do not|why|how)\b|без |убери|почему|не (?:надо|добав)/iu.test(request)
+    const transcribe=voiceCaption||autoCaption&&(!evidence.hasWords||audio.length||voiceTrack(o))
+    if(transcribe||beatSync)plan.operations=plan.operations.filter(c=>!(transcribe&&c.action==='caption')&&c.action!=='beat_sync')
+    if(voiceCaption&&!plan.operations.some(c=>c.action==='music'&&/^(?:attachment|replace):1$/.test(c.text)))
+        plan.operations.push({action:'music',text:'attachment:1',value:100,start:0,end:d})
+    const choices=plan.operations.filter(op=>op.action==='web_music')
+    const wanted=choices[0]
+    // The local parser provides shortcuts. Astra interprets conversational requests
+    // using the history, including short follow-ups without any music keywords.
+    const importing=web&&(directMusic||!!wanted)
+    plan.operations=plan.operations.filter(op=>op.action!=='web_music'&&(!importing||op.action!=='music'))
+    const applied=execute(m,current,plan,reset,photos,videos,evidence.video?.regions,audio)
     if(evidence.video)applied.vision={frames:evidence.video.frames,targets:evidence.video.regions.length,analyzed:evidence.video.analyzed}
     if(job.webSearched)applied.searched=true
-    if(wanted&&!online.intent)applied.skipped.push('No web track imported. Ask to add music from the web.')
+    if(wanted&&!web){
+        applied.reply=applied.edit?'Other edits applied. Music was left unchanged.':'No music was imported.'
+        applied.skipped.push('Turn on Web to import music.')
+    }
     if(online.url||request!==raw)applied.messageForHistory=request+(photos.length?' ['+photos.length+' photos]':'')
     let track
     try{
-        if(online.intent){
+        if(importing){
             const base=applied.edit||o
-            const style=online.style||wanted?.text?.toLowerCase()?.trim()
             try{
-                track=await download(dir,{url:online.url,style},base,job)
+                const candidates=directMusic||online.url?[{url:online.url,style:online.style}]:
+                    [...new Set(choices.map(c=>String(c.text||'').trim()).filter(Boolean))].slice(0,3)
+                        .map(text=>/^https?:\/\//i.test(text)?{url:text,searched:true}:{style:text.toLowerCase()})
+                let failure
+                for(const candidate of candidates){
+                    if(candidate.style&&!musicStyles.includes(candidate.style))continue
+                    try{
+                        track=await download(dir,candidate,base,job)
+                        break
+                    }catch(error){
+                        if(job.cancelled||/disk space|free space/i.test(error.message))throw error
+                        failure??=error
+                    }
+                }
+                if(!track)throw failure||Error('No matching public download found.')
                 if(job.cancelled)throw Error('Import cancelled.')
                 applied.edit=validate(m,addBed(base,track,wanted?.value))
                 applied.changes.push('web_music')
                 const {provider,source,by,license}=track.sourceInfo
                 const label=[track.name,by,provider,license].filter(Boolean).join(' · ')
-                applied.reply=(applied.reply?applied.reply+'\n':'')+label+(source?'\n'+source:'')
+                const imported=applied.edit.audioClips.at(-1)
+                const summary=applied.changes.length>1&&applied.reply?applied.reply+'\n':''
+                applied.reply=summary+'Imported '+label+' · '+imported.volume+'%'+(imported.muted?' · Muted':'')+(source?'\n'+source:'')
                 applied.musicSource=track.sourceInfo
             }catch(err){
                 if(track||!applied.edit||job.cancelled)throw err
@@ -407,6 +493,25 @@ export async function chat(dir,m,current,data,job,call=invoke,download=importTra
                 applied.reply='Only the other edits were applied. Music import failed.'
             }
         }
+        if(beatSync){
+            let base=applied.edit||o
+            if(audio.length&&!audioItems(base).some(c=>c.id===audio[0].id))base=addBed(base,audio[0])
+            const clip=audioItems(base).find(c=>c.id===audio[0]?.id)||musicTrack(base)
+            const synced=beatEdit(base,clip,await rhythmFor(dir,m,base,clip,job))
+            applied.edit=validate(m,synced.edit)
+            applied.changes.push('beat_sync')
+            applied.reply=synced.reply
+        }
+        if(transcribe){
+            const base=applied.edit||o
+            const clip=audioItems(base).find(c=>c.id===audio[0]?.id)||(/original recording|исходн/iu.test(request)?null:voiceTrack(base))
+            const style=popStyle(request)?'popup':(['popup','impact','pulse','karaoke'].includes(autoCaption?.text)?autoCaption.text:'clean')
+            const edit=await autoWords(dir,m,base,clip,style,data.lang,job)
+            applied.edit=validate(m,edit)
+            applied.changes.push('caption')
+            applied.reply='Generated '+(style==='popup'?'pop-up ':'')+'captions · '+edit.importedWords.length+' words.'
+        }
+        if(applied.edit)applied.edit=syncVoice(applied.edit)
         return savePhotos(dir,photos,applied)
     }catch(error){
         if(track&&/^[a-f0-9-]{36}$/.test(track.id))fs.rmSync(path.join(dir,'music-'+track.id+'.wav'),{force:true})

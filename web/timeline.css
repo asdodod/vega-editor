@@ -18,6 +18,8 @@ main{--music-space:0px}
 #tracks .musicLane{height:44px;margin-top:5px;background:color-mix(in srgb,var(--text) 5%,transparent);border-radius:8px;position:relative}
 #tracks .audioPiece{display:flex;align-items:stretch;flex-direction:column;gap:0;padding:0;border-radius:7px;text-align:left;height:100%;position:absolute;top:0;min-width:5px;overflow:hidden;background:linear-gradient(165deg,#214f79,#163c67);color:#eaf8ff;cursor:grab;transition:box-shadow .15s,filter .15s}
 #tracks .audioPiece[data-kind=sound]{background:linear-gradient(155deg,#146760,#0b5b60)}
+#tracks .audioPiece:is(.chosen,:hover) [data-edge]{opacity:1;background:#8e6bebe6;width:min(11px,32%)}
+#tracks .audioPiece[data-kind=sound]:not(:hover):not(.chosen)::before{content:"";pointer-events:none;position:absolute;left:2px;top:4px;background:#c1a0ff;width:5px;height:5px;border-radius:50%}
 #tracks .audioPiece:active{transform:none;cursor:grabbing}
 #tracks .audioPiece.silenced{filter:saturate(.18);opacity:.7}
 #tracks .audioPiece:hover{box-shadow:inset 0 0 0 1px #b6eeff9c}
@@ -130,7 +132,15 @@ header #projects{max-width:min(29vw,390px);gap:10px;padding-left:0;min-width:0}
 #videoAttached{display:flex;align-items:center;gap:8px;min-height:34px;font-size:12px;padding:4px 8px;border-radius:12px;background:#966ee61a}
 #videoAttached span{min-width:0;flex:1;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #videoAttached button{font-size:12px;flex:none;height:27px;padding:0 7px}
-.chatTools #attachVideo{padding:0 8px;flex:none;font-size:12px;height:30px}
+#fileTray{display:grid;gap:4px;max-height:min(112px,15vh);overflow:auto;scrollbar-width:thin}
+#fileTray>div{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;padding:3px 6px 3px 10px;border-radius:12px;background:#966ee61a}
+#fileTray span{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#fileTray small{color:var(--muted);white-space:nowrap}
+#fileTray svg{width:15px;height:15px;flex:none}
+#fileTray button{padding:4px;height:26px;width:26px;border-radius:50%}
+#insertAudio{height:28px;font-size:12px;margin:4px 0;padding:0 9px}
+.chatTools #attachFiles{flex:none}
+.chatThread .composer{max-height:calc(100% - 68px);overflow-y:auto;scrollbar-width:thin}
 
 .popNotice{display:grid;gap:7px}
 button.popPreset{display:grid;grid-template-columns:42px 1fr 18px;grid-template-rows:auto auto;gap:1px 11px;text-align:left;align-items:center;min-height:60px;padding:9px 13px;flex-shrink:0}

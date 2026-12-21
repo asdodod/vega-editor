@@ -2,9 +2,9 @@ import {catalogue,wallpaper,previewScene} from './assets.mjs'
 import {drawScene} from './scenes.mjs'
 import {revealGrid,glide,accepted} from './spring.mjs'
 export function assetLibrary(ui){
-    const {$,icon,button,esc,api,popup,fail,notify,context,apply,saveAsset}=ui
-    let type='all',search='',wave=null,hovered,request,raf,playing,openPage=1,external=''
-    const categories=[['all','All'],['background','Backgrounds'],['motion','Motion'],['sound','Sounds'],['music','Music'],['photos','Openverse']]
+    const {$,icon,esc,popup,fail,notify,context,apply,saveAsset}=ui
+    let type='all',search='',wave=null,hovered,raf,playing
+    const categories=[['all','All'],['background','Backgrounds'],['motion','Motion'],['sound','Sounds'],['music','Music']]
     const name=k=>categories.find(i=>i[0]===k)?.[1]
     const peaks=new Map()
     const columns=4,rows=Math.ceil(catalogue.length/columns)
@@ -140,32 +140,11 @@ export function assetLibrary(ui){
         const target=$('assetCollection')
         if(!target)return
         stop()
-        const token=++request
         const query=search.trim().toLowerCase()
-        if(type!=='photos'){
-            grid(target,catalogue.filter(item=>(type==='all'||item.type===type)&&(!query||[item.name,name(item.type),item.id].join(' ').toLowerCase().includes(query))))
-            return
-        }
-        target.innerHTML='<p class="stockNote">Search Openverse for images tagged CC0. Only your search term is sent. Check each source before publishing.</p>'
-        if(!external)return
-        target.innerHTML+='<p>Looking for photos…</p>'
-        api('stock-search',{query:external,page:openPage}).then(({items,more})=>{
-            if(!$('assetCollection')||token!==request)return
-            target.innerHTML='<p class="stockNote">Openverse marks these images as CC0. Verify the original source, especially for images of people, brands or artwork. <button id="ccInfo">CC0 terms</button></p>'+items.map((x,i)=>'<article class="stockTile"><button class="stockCover" data-credit="'+i+'" title="Open original source"><img loading="lazy" alt="'+esc(x.title)+'" src="/stock-thumb/'+x.id+'"></button><div class="assetRow"><div><b>'+esc(x.title)+'</b><small>'+esc(x.credit)+' · CC0</small></div><div class="row"><button data-credit="'+i+'" title="Open original source">'+icon('external-link')+'</button>'+(x.direct&&context()?'<button data-addimg="'+i+'" title="Add photo to this project">'+icon('plus')+'</button>':'')+'</div></div></article>').join('')+(!items.length?'<p>No matches.</p>':'')+'<div class="row stockNote">'+(openPage>1?button('backPhotos','Previous','arrow-left'):'')+(more?button('nextPhotos','Next','arrow-right'):'')+'</div>'
-            $('ccInfo').onclick=()=>api('stock-page',{page:'license'}).catch(fail)
-            for(const b of target.querySelectorAll('[data-credit]'))b.onclick=()=>api('stock-page',{key:items[+b.dataset.credit].id}).catch(fail)
-            for(const b of target.querySelectorAll('[data-addimg]'))b.onclick=async()=>{
-                b.disabled=true
-                try{await ui.photo(items[+b.dataset.addimg])}catch(err){fail(err)}
-                b.disabled=false
-            }
-            if($('backPhotos'))$('backPhotos').onclick=()=>{openPage--;populate()}
-            if($('nextPhotos'))$('nextPhotos').onclick=()=>{openPage++;populate()}
-        }).catch(err=>{if(token===request)target.innerHTML='<p class="stockNote">'+esc(err.message)+' Local assets are still available.</p>'})
+        grid(target,catalogue.filter(item=>(type==='all'||item.type===type)&&(!query||[item.name,name(item.type),item.id].join(' ').toLowerCase().includes(query))))
     }
-    request=0
     function render(target,sheet){
-        const html='<div id="stockTools" class="row"><div class="segment">'+categories.map(([id,t])=>'<button data-kind="'+id+'" class="'+(type===id?'active':'')+'">'+t+'</button>').join('')+'</div><label class="findProject">'+icon('search')+'<input id="assetQuery" type="search" aria-label="Search assets" value="'+esc(search)+'" placeholder="'+(type==='photos'?'Search Openverse':'Search assets')+'"></label>'+(type==='photos'?button('queryPhotos','Search','arrow-right'):'')+'</div><div class="assetGrid" id="assetCollection"></div>'
+        const html='<div id="stockTools" class="row"><div class="segment">'+categories.map(([id,t])=>'<button data-kind="'+id+'" class="'+(type===id?'active':'')+'">'+t+'</button>').join('')+'</div><label class="findProject">'+icon('search')+'<input id="assetQuery" type="search" aria-label="Search assets" value="'+esc(search)+'" placeholder="Search assets"></label></div><div class="assetGrid" id="assetCollection"></div>'
         if(sheet){
             popup('Free assets',html)
             $('dialog').className='stockDialog'
@@ -174,26 +153,17 @@ export function assetLibrary(ui){
         for(const b of $('stockTools').querySelectorAll('[data-kind]'))b.onclick=()=>{
             if(type===b.dataset.kind)return
             const parent=b.parentElement,previous=parent.querySelector('.active')?.getBoundingClientRect()
-            const online=type==='photos'||b.dataset.kind==='photos'
-            stop();type=b.dataset.kind;search='';external=''
-            if(online)render(target,sheet)
-            else{
-                $('assetQuery').value=''
-                for(const tab of parent.querySelectorAll('button'))tab.classList.toggle('active',tab===b)
-                populate()
-            }
+            stop();type=b.dataset.kind;search=''
+            $('assetQuery').value=''
+            for(const tab of parent.querySelectorAll('button'))tab.classList.toggle('active',tab===b)
+            populate()
             const next=$('stockTools').querySelector('[data-kind="'+type+'"]')
             glide(next,previous)
             next.scrollIntoView({block:'nearest',inline:'nearest'})
         }
         const input=$('assetQuery')
-        input.oninput=()=>{search=input.value;if(type!=='photos')populate()}
-        if(type==='photos'){
-            const send=()=>{external=input.value.trim();openPage=1;populate()}
-            $('queryPhotos').onclick=send
-            input.onkeydown=e=>{if(e.key==='Enter')send()}
-        }
+        input.oninput=()=>{search=input.value;populate()}
         populate()
     }
-    return {featured,stop,useAtlas:()=>{atlas=true},show:target=>render(target,false),open:category=>{if(typeof category==='string'){type=category;search='';external=''}ui.pause();render(null,true)}}
+    return {featured,stop,useAtlas:()=>{atlas=true},show:target=>render(target,false),open:category=>{if(typeof category==='string'){type=category;search=''}ui.pause();render(null,true)}}
 }
